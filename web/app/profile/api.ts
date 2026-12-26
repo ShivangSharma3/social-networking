@@ -55,10 +55,13 @@ export function createApi(
     method = "GET",
     body?: object,
     signal = session,
+    binary = false,
   ): Promise<T> {
     const token = await getToken();
     session.throwIfAborted();
     if (!token) throw new Error("Your session expired. Sign in again.");
+    signal.throwIfAborted();
+    const multipart = body instanceof FormData;
     const response = await fetch(
       (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000") +
         "/v1" +
@@ -69,13 +72,22 @@ export function createApi(
         cache: "no-store",
         headers: {
           Authorization: "Bearer " + token,
-          ...(body ? { "Content-Type": "application/json" } : {}),
+          ...(body && !multipart ? { "Content-Type": "application/json" } : {}),
         },
-        body: body ? JSON.stringify(body) : undefined,
+        body: multipart ? body : body ? JSON.stringify(body) : undefined,
       },
     );
     session.throwIfAborted();
+    if (binary && response.ok) {
+      if (response.headers.get("Content-Type")?.split(";")[0] !== "image/webp")
+        throw new Error("Unexpected picture format.");
+      const blob = await response.blob();
+      session.throwIfAborted();
+      signal.throwIfAborted();
+      return blob as T;
+    }
     const data = await response.json().catch(() => null);
+    session.throwIfAborted();
     if (!response.ok) {
       const validation = data?.detail?.[0];
       const field = labels[validation?.loc?.[1] as Field];
@@ -85,7 +97,7 @@ export function createApi(
           : response.status === 403
             ? "Account access denied."
             : response.status === 429
-              ? "Too many checks. Try again in " +
+              ? "Too many requests. Try again in " +
                 (response.headers.get("Retry-After") || 60) +
                 " seconds."
               : field
@@ -98,6 +110,20 @@ export function createApi(
     return data;
   }
   return {
+    picture: (signal: AbortSignal) =>
+      request<Blob>("/me/profile/picture", "GET", undefined, signal, true),
+    uploadPicture(file: File, version: number) {
+      const form = new FormData();
+      form.append(
+        "file",
+        file,
+        file.type === "image/png" ? "avatar.png" : "avatar.jpg",
+      );
+      form.append("version", String(version));
+      return request<Profile>("/me/profile/picture", "PUT", form);
+    },
+    removePicture: (version: number) =>
+      request<Profile>("/me/profile/picture?version=" + version, "DELETE"),
     provision: () => request<{ id: string }>("/me", "PUT"),
     read: () => request<Profile>("/me/profile"),
     available: (name: string, signal: AbortSignal) =>
