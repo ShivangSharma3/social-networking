@@ -85,3 +85,7 @@ python -m pytest -q
 ~~~
 
 Then use two browser profiles and two Clerk accounts. Confirm distinct IDs, stable IDs after reload, clean sign-out and no stale account card after switching. Confirm the regular member cannot retrieve admin data. Grant the second account access, verify MFA and revoke it. Reload to confirm denial. For regression testing run npm test in web and ruff check app tests in api after installing Ruff.
+
+## License
+
+Social Networking is licensed under the [MIT License](LICENSE).
