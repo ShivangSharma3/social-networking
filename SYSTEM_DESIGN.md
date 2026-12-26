@@ -46,7 +46,7 @@ Browser → Clerk for login. Browser → Render API with a Clerk session JWT as 
 - [x] **3.2 · [Picture persistence and durable cleanup](CHECKPOINT_3_2.md).** Migrated avatar keys, cleanup jobs and audit reasons. Verified rollback, competing updates and worker leases.
 - [x] **3.3 · [Private storage adapters](CHECKPOINT_3_3.md).** Verified private local storage and S3 emulation including unsigned read denial. Real R2 bucket verification remains a hosted deployment task.
 - [x] **3.4 · [Image validation and processing](CHECKPOINT_3_4.md).** Verified bounded JPEG and PNG decoding, orientation, center crop, metadata removal and WebP storage round trips.
-- [ ] **3.5 · Implement owner APIs and cleanup.** Add upload, read, replace and delete. Test two simultaneous writes, crash recovery, retry safety and failed replacement.
+- [x] **3.5 · [Owner picture APIs and cleanup worker](CHECKPOINT_3_5.md).** Verified upload, read, replacement, deletion, conflicting edits, API restart and cleanup recovery.
 - [ ] **3.6 · Build the profile editor.** Add preview, upload progress or pending state, replacement and removal. Test sign-out, account switches and unsaved text.
 - [ ] **3.7 · Add audited admin removal.** Require fresh MFA, reason and version. Verify denied access and rollback if audit logging fails.
 - [ ] **3.8 · Verify end to end.** Test two accounts, private bucket access, failed writes, cleanup and restart. Measure image size and read latency. Record whether a CDN experiment is justified.
