@@ -1,0 +1,33 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.exceptions import AppError
+from app.core.handlers import handle_app_error
+from app.dependencies.auth import settings
+from app.routes.v1 import accounts, admin, profiles
+
+app = FastAPI()
+app.add_exception_handler(AppError, handle_app_error)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.origin],
+    allow_methods=["GET", "PUT", "POST", "PATCH"],
+    allow_headers=["Authorization"],
+)
+
+
+@app.middleware("http")
+async def private(request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@app.get("/healthz")
+def health():
+    return {"ok": True}
+
+
+app.include_router(accounts.router, prefix="/v1")
+app.include_router(admin.router, prefix="/v1")
+app.include_router(profiles.router, prefix="/v1")
