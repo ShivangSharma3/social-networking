@@ -17,11 +17,20 @@ def is_admin(db: Session, uid: uuid.UUID) -> bool:
 
 
 def record(
-    db: Session, subject: str, event: str, target_id: uuid.UUID | None = None
+    db: Session,
+    subject: str,
+    event: str,
+    target_id: uuid.UUID | None = None,
+    *,
+    reason: str | None = None,
 ) -> None:
     db.execute(
         audit.insert().values(
-            id=uuid.uuid4(), subject=subject, event=event, target_id=target_id
+            id=uuid.uuid4(),
+            subject=subject,
+            event=event,
+            target_id=target_id,
+            reason=reason.strip() if reason is not None else None,
         )
     )
 

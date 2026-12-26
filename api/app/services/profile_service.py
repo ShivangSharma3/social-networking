@@ -20,9 +20,8 @@ from app.services.account_service import require_active_account
 
 
 def _owner_view(row) -> ProfileView:
-    # Pre-migration rows have no avatar_key. Never return the storage key itself.
     return ProfileView.model_validate(
-        {**row, "has_picture": row.get("avatar_key") is not None}
+        {**row, "has_picture": row["avatar_key"] is not None}
     )
 
 
