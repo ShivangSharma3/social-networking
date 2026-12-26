@@ -48,7 +48,7 @@ Browser → Clerk for login. Browser → Render API with a Clerk session JWT as 
 - [x] **3.4 · [Image validation and processing](CHECKPOINT_3_4.md).** Verified bounded JPEG and PNG decoding, orientation, center crop, metadata removal and WebP storage round trips.
 - [x] **3.5 · [Owner picture APIs and cleanup worker](CHECKPOINT_3_5.md).** Verified upload, read, replacement, deletion, conflicting edits, API restart and cleanup recovery.
 - [x] **3.6 · [Private profile picture editor](CHECKPOINT_3_6.md).** Added local preview, upload, replacement and removal. Tested session changes and unsaved drafts.
-- [ ] **3.7 · Add audited admin removal.** Require fresh MFA, reason and version. Verify denied access and rollback if audit logging fails.
+- [x] **3.7 · [Audited admin picture removal](CHECKPOINT_3_7.md).** Verified fresh MFA, reason validation, stale versions, concurrent removals and audit rollback.
 - [ ] **3.8 · Verify end to end.** Test two accounts, private bucket access, failed writes, cleanup and restart. Measure image size and read latency. Record whether a CDN experiment is justified.
 
 - [ ] **Pass** — Reject malformed and oversized files. B cannot read, replace or delete A's picture. Failed replacement preserves the existing picture.
