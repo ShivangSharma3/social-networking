@@ -28,10 +28,13 @@ def test_picture_contract_references_and_profile_shape():
                 check_refs(child)
 
     check_refs(spec)
-    path = "/v1/me/profile/picture"
-    routes = app.openapi()["paths"][path]
-    for method, operation in spec["paths"][path].items():
-        assert routes[method]["responses"].keys() == operation["responses"].keys()
+    for path, operations in spec["paths"].items():
+        routes = app.openapi()["paths"][path]
+        for method, operation in operations.items():
+            if method != "parameters":
+                assert (
+                    routes[method]["responses"].keys() == operation["responses"].keys()
+                )
     live = app.openapi()["components"]["schemas"]
     assert spec["components"]["schemas"]["ProfileView"] == live["ProfileView"]
     assert live["ProfileView"]["properties"]["has_picture"]["readOnly"]
