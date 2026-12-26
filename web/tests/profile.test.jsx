@@ -12,6 +12,7 @@ const profile = {
   username: "alice",
   bio: "First",
   version: 1,
+  has_picture: false,
   location: "Delhi",
 };
 let host, root, request;
@@ -143,4 +144,34 @@ test("retry a failed availability check without retyping", async () => {
   await click(q("#availability button"));
   await act(async () => vi.advanceTimersByTimeAsync(400));
   expect(q("[type=submit]").disabled).toBe(false);
+});
+
+test("onboarding uses a local silhouette, then reacts to the name without fetching an image", async () => {
+  await mount(reply({}, 404));
+  const picture = () => q('article [role="img"]');
+  expect(picture().getAttribute("aria-label")).toBe(
+    "Profile picture placeholder",
+  );
+  expect(picture().querySelector("svg")).toBeTruthy();
+  await type("display_name", "   ada    lovelace   byron ");
+  expect(picture().textContent).toBe("AL");
+  expect(picture().getAttribute("aria-label")).toContain("AL");
+  await type("display_name", "e\u0301mile 👩🏽‍💻");
+  expect(picture().textContent).toBe("É👩🏽‍💻");
+  await type("display_name", "  ");
+  expect(picture().querySelector("svg")).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+test("the saved card and the editor share the placeholder and cancel restores it", async () => {
+  await mount();
+  const text = () => q('article [role="img"]').textContent;
+  expect(text()).toBe("A");
+  expect(q('article img, input[type="file"]')).toBeNull();
+  await click(q(".profile-grid button"));
+  await type("display_name", "Kim Lee");
+  expect(text()).toBe("KL");
+  await click(q(".actions .plain"));
+  expect(text()).toBe("A");
+  expect(request).toHaveBeenCalledTimes(2);
 });

@@ -148,10 +148,18 @@
   width: 100%;
   display: block;
 }
-.member .badge {
+.member .picture-placeholder {
   position: relative;
   background: #e6efbd;
-  font: 36px/86px Georgia;
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  color: #1d4a3c;
+  box-shadow: inset 0 0 0 1px #1d4a3c1a;
+  font:
+    34px/1 Georgia,
+    serif;
   width: 96px;
   height: 96px;
   border-radius: 50%;

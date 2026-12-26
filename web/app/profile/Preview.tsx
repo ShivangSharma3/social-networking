@@ -1,3 +1,4 @@
+import PicturePlaceholder from "./PicturePlaceholder";
 import type { Draft } from "./api";
 function Landscape() {
   return (
@@ -40,19 +41,12 @@ export default function Preview({
   draft: Draft;
   live?: boolean;
 }) {
-  const initials = draft.display_name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0])
-    .join("")
-    .toUpperCase();
   return (
     <div className="preview">
       <small>{live ? "Live preview" : "Profile card"}</small>
       <article>
         <Landscape />
-        <div className="badge">{initials || "✳"}</div>
+        <PicturePlaceholder name={draft.display_name} />
         <h2>{draft.display_name.trim() || "Your name"}</h2>
         <div className="user">@{draft.username.trim() || "username"}</div>
         <p>{draft.bio.trim() || (live ? "Your bio will appear here." : "")}</p>
