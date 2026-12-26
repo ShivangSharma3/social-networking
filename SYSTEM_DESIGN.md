@@ -49,7 +49,7 @@ The member frontend serves / and /me. The staff site uses a separate origin.
 - [x] **3.5 · [Owner picture APIs and cleanup worker](CHECKPOINT_3_5.md).** Verified upload, read, replacement, deletion, conflicting edits, API restart and cleanup recovery.
 - [x] **3.6 · [Private profile picture editor](CHECKPOINT_3_6.md).** Added local preview, upload, replacement and removal. Tested session changes and unsaved drafts.
 - [x] **3.7 · [Audited admin picture removal](CHECKPOINT_3_7.md).** Verified fresh MFA, reason validation, stale versions, concurrent removals and audit rollback.
-- [ ] **3.8 · Verify end to end.** Test two accounts, private bucket access, failed writes, cleanup and restart. Measure image size and read latency. Record whether a CDN experiment is justified.
+- [x] **3.8 · [Local end-to-end verification](CHECKPOINT_3_8.md).** Checked account isolation, storage faults, crash recovery, emulated private S3 and read latency. Defer CDN caching. Hosted checks remain.
 
 - [ ] **Pass** — Reject malformed and oversized files. B cannot read, replace or delete A's picture. Failed replacement preserves the existing picture.
 

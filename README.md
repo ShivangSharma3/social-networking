@@ -6,6 +6,8 @@ The Next.js frontend lives in `web/`. The FastAPI backend, PostgreSQL models and
 
 ## Checkpoint 3 · Profile pictures
 
+[3.8 · End-to-end verification, recovery and CDN decision](CHECKPOINT_3_8.md)
+
 [3.7 · Audited admin picture removal](CHECKPOINT_3_7.md)
 
 [3.6 · Private profile picture editor](CHECKPOINT_3_6.md)
