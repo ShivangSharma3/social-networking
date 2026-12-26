@@ -1,3 +1,5 @@
+import time
+
 from app.core.exceptions import AccessDenied
 from app.dao import account_dao, admin_dao
 from app.db.database import Session
@@ -16,11 +18,20 @@ def _recent_mfa(factors: object) -> bool:
     )
 
 
-def authorized_admin(db, subject: str, factors: object):
-    user = account_dao.find_by_subject(db, subject)
+def authorized_admin(db, subject: str, factors: object, *, lock=False, issued_at=None):
+    user = account_dao.find_by_subject(db, subject, lock=lock)
     if user is None or user.status != "active" or not _recent_mfa(factors):
         return None
-    return user if admin_dao.is_admin(db, user.id) else None
+    if not admin_dao.is_admin(db, user.id, lock=lock):
+        return None
+    if issued_at is not None:
+        # Include whole minutes elapsed since Clerk sampled the factor age.
+        if (
+            type(issued_at) is not int
+            or factors[1] + (time.time() - issued_at) // 60 > MFA_MAX_MINUTES
+        ):
+            return None
+    return user
 
 
 def verify_admin(subject: str, factors: object) -> AccountView:

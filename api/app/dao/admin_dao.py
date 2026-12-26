@@ -9,11 +9,11 @@ from sqlalchemy.orm import Session
 from app.models import audit, grants
 
 
-def is_admin(db: Session, uid: uuid.UUID) -> bool:
-    return (
-        db.scalar(sa.select(grants.c.account_id).where(grants.c.account_id == uid))
-        is not None
-    )
+def is_admin(db: Session, uid: uuid.UUID, *, lock=False) -> bool:
+    query = sa.select(grants.c.account_id).where(grants.c.account_id == uid)
+    if lock:
+        query = query.with_for_update(read=True)
+    return db.scalar(query) is not None
 
 
 def record(

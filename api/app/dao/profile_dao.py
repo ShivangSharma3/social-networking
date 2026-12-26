@@ -58,3 +58,10 @@ def change_picture(
         avatar_key=new_key, version=profiles.c.version + 1
     ).returning(profiles)
     return db.execute(statement).mappings().one_or_none()
+
+
+def picture_status(db: Session, account_id: UUID):
+    query = sa.select(
+        profiles.c.avatar_key.is_not(None).label("has_picture"), profiles.c.version
+    ).where(profiles.c.account_id == account_id)
+    return db.execute(query).one_or_none()

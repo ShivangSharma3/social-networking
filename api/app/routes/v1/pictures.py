@@ -1,11 +1,14 @@
 """Authenticate before consuming multipart data. Limit the whole envelope, even chunked."""
 
 import asyncio
+import json
 import logging
 import re
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
@@ -32,13 +35,24 @@ from app.core.exceptions import (
 )
 from app.dependencies.auth import CurrentUser
 from app.dependencies.pictures import limit_write, picture_store
+from app.schemas.moderation import PictureStatus, Removal
 from app.schemas.profile import ProfileView
-from app.services import picture_service
+from app.services import moderation, picture_service
 from app.services.image_worker import MAX_INPUT
 from app.storage.base import PictureStore, StorageError
 
+
+class InvalidModeration(AppError):
+    pass
+
+
 MAX_BODY = MAX_INPUT + 64 * 1024
 ERRORS = {
+    InvalidModeration: (
+        422,
+        "INVALID_PICTURE_REQUEST",
+        "Provide a valid version and a reason of 1–500 characters.",
+    ),
     BadMultipart: (400, "BAD_MULTIPART", "The upload form could not be parsed."),
     InvalidSession: (401, "INVALID_SESSION", "Sign in again."),
     AccessDenied: (403, "ACCESS_DENIED", "Access denied."),
@@ -60,6 +74,16 @@ class PictureRoute(APIRoute):
                 return await original(request)
             except (StorageError, SQLAlchemyError, IdentityUnavailable):
                 raise ProcessingUnavailable() from None
+            except RequestValidationError:
+                return JSONResponse(
+                    {
+                        "error": {
+                            "code": "INVALID_PICTURE_REQUEST",
+                            "message": "Invalid picture request.",
+                        }
+                    },
+                    status_code=422,
+                )
             except AppError as exc:
                 if type(exc) not in ERRORS:
                     raise
@@ -250,3 +274,58 @@ def remove(request: Request, user: CurrentUser) -> ProfileView:
     if len(params.multi_items()) != 1:
         raise InvalidPicture()
     return picture_service.remove(user["sub"], version(params.get("version")))
+
+
+ADMIN_PATH = "/admin/users/{account_id}/picture"
+
+
+@router.get(ADMIN_PATH + "/status", responses=failures(422))
+def moderation_status(account_id: UUID, user: CurrentUser) -> PictureStatus:
+    return moderation.moderate(user, account_id)
+
+
+def unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate field")
+    return fields
+
+
+@router.post(
+    ADMIN_PATH + "/removal",
+    responses=failures(409, 415, 422, 429),
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": Removal.model_json_schema()}},
+        }
+    },
+)
+async def moderate_picture(
+    request: Request, account_id: UUID, user: CurrentUser
+) -> PictureStatus:
+    limit_write(user["sub"])
+    if (
+        request.headers.get("content-type", "").split(";")[0].strip().lower()
+        != "application/json"
+    ):
+        return JSONResponse(
+            {
+                "error": {
+                    "code": "UNSUPPORTED_MEDIA_TYPE",
+                    "message": "Use application/json.",
+                }
+            },
+            status_code=415,
+        )
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 16384:
+            raise InvalidModeration()
+        body.extend(chunk)
+    try:
+        payload = json.loads(body.decode("utf-8"), object_pairs_hook=unique_fields)
+        removal = Removal.model_validate(payload)
+    except (ValueError, RecursionError):
+        raise InvalidModeration() from None
+    return await run_in_threadpool(moderation.moderate, user, account_id, removal)
