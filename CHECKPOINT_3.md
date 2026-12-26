@@ -1,6 +1,6 @@
 # Checkpoint 3 · Private profile pictures
 
-**3.1 complete.** The remaining architecture is planned. Members with a saved profile can add, replace and remove one picture. The existing initials stay visible until a picture loads. Only the owner can fetch the image. An administrator with recent MFA can remove it with an audited reason. Admin directory responses remain unchanged.
+**3.1 and 3.2 complete.** The remaining architecture is planned. Members with a saved profile can add, replace and remove one picture. The existing initials stay visible until a picture loads. Only the owner can fetch the image. An administrator with recent MFA can remove it with an audited reason. Admin directory responses remain unchanged.
 
 The first release uses a private S3-compatible bucket and the existing FastAPI service. The storage provider is still open. A CDN is a later experiment because a private picture has just one authorized viewer.
 
@@ -83,7 +83,7 @@ PostgreSQL cannot roll back a bucket write. Durable cleanup closes this gap. A s
 ## 4 · Implementation checklist
 
 - [x] **3.1 · [Picture contract and placeholder](CHECKPOINT_3_1.md).** Defined owner and moderation requests, errors and limits. Verified read-only picture presence, live initials, empty state and cancellation.
-- [ ] **3.2 · Add the schema and DAOs.** Migrate avatar_key, cleanup records and audit reason support. Test existing profiles, one migration head and conflicting updates.
+- [x] **3.2 · [Picture persistence and durable cleanup](CHECKPOINT_3_2.md).** Migrated avatar keys, cleanup jobs and audit reasons. Verified rollback, competing updates and worker leases.
 - [ ] **3.3 · Connect private storage.** Select a provider, isolate development credentials and implement put, get and delete. Verify anonymous reads fail and synthetic round trips succeed.
 - [ ] **3.4 · Process images safely.** Bound streaming and decoding, normalize orientation, crop, resize and strip metadata. Test valid JPEG and PNG, corrupt input, excessive dimensions and size limits.
 - [ ] **3.5 · Implement owner APIs and cleanup.** Add upload, read, replace and delete. Test two simultaneous writes, crash recovery, retry safety and failed replacement.

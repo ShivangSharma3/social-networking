@@ -43,7 +43,7 @@ Browser → Clerk for login. Browser → Render API with a Clerk session JWT as 
 [Architecture and implementation guide](CHECKPOINT_3.md)
 
 - [x] **3.1 · [Picture contract and placeholder](CHECKPOINT_3_1.md).** Defined owner and moderation requests, errors and limits. Verified read-only picture presence, live initials, empty state and cancellation.
-- [ ] **3.2 · Add the schema and DAOs.** Migrate avatar_key, cleanup records and audit reason support. Test existing profiles, one migration head and conflicting updates.
+- [x] **3.2 · [Picture persistence and durable cleanup](CHECKPOINT_3_2.md).** Migrated avatar keys, cleanup jobs and audit reasons. Verified rollback, competing updates and worker leases.
 - [ ] **3.3 · Connect private storage.** Select a provider, isolate development credentials and implement put, get and delete. Verify anonymous reads fail and synthetic round trips succeed.
 - [ ] **3.4 · Process images safely.** Bound streaming and decoding, normalize orientation, crop, resize and strip metadata. Test valid JPEG and PNG, corrupt input, excessive dimensions and size limits.
 - [ ] **3.5 · Implement owner APIs and cleanup.** Add upload, read, replace and delete. Test two simultaneous writes, crash recovery, retry safety and failed replacement.
