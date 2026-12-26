@@ -3,7 +3,7 @@
   "info": {
     "title": "Social Networking · Private profile pictures",
     "version": "1.0.0-draft",
-    "description": "Design only for checkpoints 3.5 and 3.7. No picture routes are deployed in 3.1. Use the verified Clerk subject for all /me operations. Require an active account and saved profile. Expect no-store on all responses."
+    "description": "Owner routes implemented in checkpoint 3.5. Admin routes planned for 3.7. Use the verified Clerk subject for all /me operations. Require an active account and saved profile. Expect no-store on all responses."
   },
   "security": [{"Clerk": []}],
   "paths": {

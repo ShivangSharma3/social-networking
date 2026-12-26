@@ -30,6 +30,7 @@ Pygments==2.21.1
 PyJWT==2.15.1
 pytest==9.2.0
 python-dateutil==4.0.0
+python-multipart==0.0.37
 ruff==0.17.8
 s3transfer==0.19.5
 SQLAlchemy==2.1.10
