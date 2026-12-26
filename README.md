@@ -3,3 +3,85 @@
 A social networking project for learning system design. Members sign in with Clerk and manage a private profile. Administrators use an MFA-protected directory with audited access.
 
 The Next.js frontend lives in `web/`. The FastAPI backend, PostgreSQL models and Alembic migrations live in `api/`.
+
+## Checkpoint 2.7
+
+[System design and roadmap](SYSTEM_DESIGN.md)
+
+[Integration tests and PostgreSQL plans](CHECKPOINT_2_7.md)
+
+[Admin directory walkthrough](CHECKPOINT_2_6.md)
+
+[Frontend profile management](CHECKPOINT_2_5.md)
+
+[Profile editing and optimistic concurrency](CHECKPOINT_2_4.md)
+
+[Profile creation walkthrough](CHECKPOINT_2_3.md)
+
+[Backend walkthrough](CHECKPOINT_2_1.md)
+
+The UI is a local preview until Clerk is configured. This is a development starter. Do not deploy with real personal data yet.
+
+- [x] Production frontend build and local HTTP checks for /, /me and /admin
+- [x] PostgreSQL upgrade from empty database, one migration head and no schema drift
+- [x] 70 API tests with locally signed RSA tokens and a substituted signing key lookup
+- [x] Earlier Clerk login, signing key retrieval, MFA and admin access check
+- [x] Isolated HTTP integration, restart, revocation and query plan checks
+- [x] Live directory with fresh Clerk MFA, member search, details, cursor navigation and nine verified audit events
+- [x] Separate development member verified via Clerk and FastAPI across two sessions. The synthetic member remains for repeat testing. Both sessions were revoked.
+- [x] Simulated account switching, late response and sign-out in the React component test
+- [ ] Optional follow-up with two interactive browser profiles
+- [ ] Browser automation, deployment and production hardening
+
+## Profile migration
+
+- [x] 13 PostgreSQL schema tests in addition to the API tests
+- [x] Tested upgrade from an empty database, rollback in a disposable database and upgrade with an existing admin account
+
+1. Read [the profile table](api/app/models/profile.py) for the current schema. The account ID is both a primary key and a foreign key. No row means onboarding is pending. Suspension retains the profile. Permanent deletion of the parent cascades to its profile.
+2. [The model registry](api/app/models/__init__.py) imports the table for Alembic. [The account table](api/app/models/account.py) has the new pagination index because the directory includes members who have no profile.
+3. [The migration](api/migrations/versions/074dd4ea9772_create_profiles_and_account_directory_index.py) freezes the change from a4dc63bcd6fc to 074dd4ea9772. Use the existing upgrade commands below. Do not generate another revision for this change. Downgrading drops all profile records.
+4. [Schema tests](api/tests/test_profile_schema.py) exercise PostgreSQL constraints directly. The future service should normalize usernames, trim names and validate HTTP or HTTPS links. Dates are checked against the UTC day. Version starts at 1. PATCH compares and increments the version atomically. SQLAlchemy supplies updated_at on updates through the table definition. Raw SQL updates must set it explicitly.
+
+## Web
+
+Use Node 20.19 or newer compatible Node release. In web run npm ci and npm run dev. Visit http://localhost:3000. For login copy web/.env.example to web/.env.local and fill in the publishable and secret keys from the same Clerk development application. Restart Next after changes. Keep the secret key server-side. Enable a second factor for the administrator.
+
+## API
+
+Use Python 3.13 and an empty PostgreSQL database owned by a development role. In api copy .env.example to .env and set the database URL and exact Clerk token issuer, including HTTPS. Set the audience only if configured in your tokens. Use localhost consistently for the browser origin. Quote shell values where needed. Never commit secrets.
+
+~~~sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+set -a
+source .env
+set +a
+alembic upgrade head
+alembic heads
+alembic check
+uvicorn app.main:app --no-access-log --reload --host 127.0.0.1 --port 8000
+~~~
+
+Open http://localhost:8000/healthz. Visit /me after login to create the account. In a second shell with the same virtual environment and API variables, run the following with the verified Clerk user ID from the Clerk dashboard. The UUID on /me is a different identifier.
+
+~~~sh
+python -m app.operator_cli grant user_REPLACE_ME
+# To remove access
+python -m app.operator_cli revoke user_REPLACE_ME
+~~~
+
+Visit /admin directly. A granted user must have completed a second factor within 15 minutes. Sign out and sign back in with MFA to refresh. The HTML shells contain no private records. API authorization controls the data. See [Clerk session claims](https://clerk.com/docs/guides/sessions/session-tokens).
+
+## Tests
+
+Use a separate empty disposable PostgreSQL database. These tests insert synthetic users and audit records.
+
+~~~sh
+export TEST_DATABASE_URL='postgresql+psycopg://app:change_me@localhost:5432/network_test'
+DATABASE_URL="$TEST_DATABASE_URL" alembic upgrade head
+python -m pytest -q
+~~~
+
+Then use two browser profiles and two Clerk accounts. Confirm distinct IDs, stable IDs after reload, clean sign-out and no stale account card after switching. Confirm the regular member cannot retrieve admin data. Grant the second account access, verify MFA and revoke it. Reload to confirm denial. For regression testing run npm test in web and ruff check app tests in api after installing Ruff.
