@@ -8,10 +8,14 @@ from app.core.exceptions import (
     AppError,
     IdentityUnavailable,
     InvalidCursor,
+    InvalidPicture,
     InvalidSession,
+    PictureTooLarge,
+    ProcessingUnavailable,
     ProfileExists,
     ProfileMissing,
     ProfileVersionConflict,
+    UnsupportedPicture,
     UsernameTaken,
 )
 
@@ -25,7 +29,36 @@ ERRORS = {
 }
 
 
+PICTURE_ERRORS = {
+    PictureTooLarge: (
+        413,
+        "PICTURE_TOO_LARGE",
+        "Use up to 5 MiB, 12 million pixels and 16,384 pixels per side.",
+    ),
+    UnsupportedPicture: (
+        415,
+        "UNSUPPORTED_MEDIA_TYPE",
+        "Choose a JPEG or PNG with a matching content type.",
+    ),
+    InvalidPicture: (
+        422,
+        "INVALID_PICTURE_REQUEST",
+        "Choose a valid, single-frame JPEG or PNG.",
+    ),
+    ProcessingUnavailable: (
+        503,
+        "SERVICE_UNAVAILABLE",
+        "Picture processing is temporarily unavailable.",
+    ),
+}
+
+
 async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
+    if type(exc) in PICTURE_ERRORS:
+        status, code, message = PICTURE_ERRORS[type(exc)]
+        return JSONResponse(
+            status_code=status, content={"error": {"code": code, "message": message}}
+        )
     conflicts = {
         ProfileVersionConflict: (
             "PROFILE_VERSION_CONFLICT",
