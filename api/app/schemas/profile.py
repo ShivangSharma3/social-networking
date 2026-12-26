@@ -120,6 +120,10 @@ class ProfileView(BaseModel):
     gender: str | None
     location: str | None
     website: str | None
+    has_picture: bool = Field(
+        description="Whether this profile has a saved picture.",
+        json_schema_extra={"readOnly": True},
+    )
     version: int
     created_at: datetime
     updated_at: datetime

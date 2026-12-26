@@ -1,4 +1,5 @@
 from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.core.exceptions import (
@@ -40,3 +41,18 @@ async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
         )
     status, detail = ERRORS.get(type(exc), (500, "Internal server error"))
     return JSONResponse(status_code=status, content={"detail": detail})
+
+
+async def handle_validation_error(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """Keep field-level errors useful without reflecting input or validator context."""
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": [
+                {key: issue[key] for key in ("loc", "type", "msg")}
+                for issue in exc.errors()
+            ]
+        },
+    )

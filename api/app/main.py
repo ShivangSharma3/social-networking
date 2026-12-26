@@ -1,13 +1,15 @@
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.exceptions import AppError
-from app.core.handlers import handle_app_error
+from app.core.handlers import handle_app_error, handle_validation_error
 from app.dependencies.auth import settings
 from app.routes.v1 import accounts, admin, profiles
 
 app = FastAPI()
 app.add_exception_handler(AppError, handle_app_error)
+app.add_exception_handler(RequestValidationError, handle_validation_error)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.origin],
