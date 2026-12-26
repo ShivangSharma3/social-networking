@@ -4,6 +4,7 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models import media_jobs, profiles
@@ -104,7 +105,29 @@ def requeue_failed(db: Session, key: str) -> bool:
         db.execute(
             media_jobs.update()
             .where(j.object_key == key, j.state == "failed")
-            .values(state="queued", available_at=sa.func.clock_timestamp())
+            .values(state="queued", attempts=0, available_at=sa.func.clock_timestamp())
         ).rowcount
         == 1
+    )
+
+
+def abandon(db: Session, key: str, account_id: UUID) -> None:
+    """Only after a confirmed put and a known failed attachment.
+
+    A very late upload can finish after a worker reclaimed the reservation.
+    Restore cleanup work and invalidate any earlier lease on that unused key.
+    """
+    if db.scalar(sa.select(sa.exists().where(profiles.c.avatar_key == key))):
+        return
+    due = dict(state="queued", available_at=sa.func.clock_timestamp(), lease_id=None)
+    db.execute(
+        insert(media_jobs)
+        .values(object_key=key, account_id=account_id, **due)
+        .on_conflict_do_update(
+            index_elements=[j.object_key],
+            set_=due,
+            where=sa.and_(
+                j.account_id == account_id, j.state.in_(["reserved", "leased"])
+            ),
+        )
     )

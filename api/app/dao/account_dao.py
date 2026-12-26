@@ -9,10 +9,11 @@ from sqlalchemy.orm import Session
 from app.models import accounts
 
 
-def find_by_subject(db: Session, subject: str):
-    return db.execute(
-        sa.select(accounts).where(accounts.c.subject == subject)
-    ).one_or_none()
+def find_by_subject(db: Session, subject: str, *, lock=False):
+    stmt = sa.select(accounts).where(accounts.c.subject == subject)
+    if lock:
+        stmt = stmt.with_for_update(read=True)
+    return db.execute(stmt).one_or_none()
 
 
 def provision(db: Session, subject: str):
