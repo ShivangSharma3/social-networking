@@ -37,16 +37,18 @@ function Landscape() {
 export default function Preview({
   draft,
   live = false,
+  children,
 }: {
   draft: Draft;
   live?: boolean;
+  children?: React.ReactNode;
 }) {
   return (
     <div className="preview">
       <small>{live ? "Live preview" : "Profile card"}</small>
       <article>
         <Landscape />
-        <PicturePlaceholder name={draft.display_name} />
+        {children ?? <PicturePlaceholder name={draft.display_name} />}
         <h2>{draft.display_name.trim() || "Your name"}</h2>
         <div className="user">@{draft.username.trim() || "username"}</div>
         <p>{draft.bio.trim() || (live ? "Your bio will appear here." : "")}</p>
