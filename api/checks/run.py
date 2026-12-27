@@ -156,7 +156,6 @@ def main():
                 "--outDir",
                 clients,
                 "app/profile/api.ts",
-                "app/admin/client.ts",
             ],
             cwd="../web",
             check=True,
