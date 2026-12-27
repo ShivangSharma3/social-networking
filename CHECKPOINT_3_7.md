@@ -2,7 +2,7 @@
 
 ## 1. Try the flow
 
-Open the [local admin directory](http://localhost:3000/admin). Use a disposable test member with a saved profile and a picture. Choose **View → Check picture status**. The server audits that read and returns only picture presence and the profile version. No admin image preview is available. Use a verified report or member request to identify the target.
+Open the [local admin directory](http://localhost:3001/). Use a disposable test member with a saved profile and a picture. Choose **View → Check picture status**. The server audits that read and returns only picture presence and the profile version. No admin image preview is available. Use a verified report or member request to identify the target.
 
 When a picture exists, enter a reason such as “Member requested removal in support case 731”. Select **Remove picture**. Check the member and the reason before selecting **Confirm removal**. Cancel returns to the reason field. Confirmation changes the saved profile and schedules deletion of the old object. A later upload is still allowed.
 
@@ -10,10 +10,10 @@ When a picture exists, enter a reason such as “Member requested removal in sup
 
 | File | What it does and why |
 |---|---|
-| [Directory.tsx](web/app/admin/Directory.tsx) | Shows moderation in the existing details dialog for completed profiles. Opening a directory page alone never checks every member’s picture. |
-| [PictureModeration.tsx](web/app/admin/PictureModeration.tsx) | Requests status on demand, disables blank reasons, locks the reason during confirmation and prevents duplicate submissions. Closing the dialog aborts the local request. A server commit can still succeed, so check again if uncertain. |
-| [client.ts](web/app/admin/client.ts) | Requests a Clerk token with skipCache, sends it as a bearer header, disables response caching and sends only version and reason in the JSON body. On access denial the directory hides the member details. A conflict or ambiguous error requires another status check. |
-| [directory.css](web/app/admin/directory.css) | Separates the moderation area from account data and marks the final destructive action in red. |
+| Directory.tsx (separate staff repository) | Shows moderation in the existing details dialog for completed profiles. Opening a directory page alone never checks every member’s picture. |
+| PictureModeration.tsx (separate staff repository) | Requests status on demand, disables blank reasons, locks the reason during confirmation and prevents duplicate submissions. Closing the dialog aborts the local request. A server commit can still succeed, so check again if uncertain. |
+| client.ts (separate staff repository) | Requests a Clerk token with skipCache, sends it as a bearer header, disables response caching and sends only version and reason in the JSON body. On access denial the directory hides the member details. A conflict or ambiguous error requires another status check. |
+| directory.css (separate staff repository) | Separates the moderation area from account data and marks the final destructive action in red. |
 
 ## 3. Validate the contract
 
@@ -63,6 +63,6 @@ Expected denials, missing targets and version conflicts write outcome events bef
 | Audit insert violates a database constraint | 503. Original bytes, version and queued-job count unchanged. |
 | Response lost after submission | Recheck status before deciding what to do. No automatic replay. |
 
-[API tests](api/tests/test_picture_api.py) exercise signed test sessions, races, invalid requests, database rollback and cleanup. [Contract tests](api/tests/test_picture_contract.py) compare the documented response codes with live route definitions. [Directory tests](web/tests/directory.test.jsx) cover the confirmation flow, request contents and error recovery.
+[API tests](api/tests/test_picture_api.py) exercise signed test sessions, races, invalid requests, database rollback and cleanup. [Contract tests](api/tests/test_picture_contract.py) compare the documented response codes with live route definitions. Directory tests (separate staff repository) cover the confirmation flow, request contents and error recovery.
 
-The local run passed 137 backend tests and 24 frontend tests, Ruff, TypeScript and the production build. The backend emitted one existing Starlette test-client deprecation warning. A separate HTTP check used compiled clients, synthetic signed sessions, disposable PostgreSQL and temporary local storage. It verified denial for a member and expired MFA, success for a fresh admin, owner 404 and worker deletion. No live Clerk account was modified.
+The original combined local run passed 137 backend tests and 24 frontend tests, Ruff, TypeScript and the production build. The backend emitted one existing Starlette test-client deprecation warning. A separate HTTP check used compiled clients, synthetic signed sessions, disposable PostgreSQL and temporary local storage. It verified denial for a member and expired MFA, success for a fresh admin, owner 404 and worker deletion. No live Clerk account was modified.

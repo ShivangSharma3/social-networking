@@ -1,6 +1,6 @@
 # 2.6 · Admin user directory
 
-Open [the directory](http://localhost:3000/admin) after an admin sign-in with MFA. The page is read-only. Users without a grant or recent second factor receive no directory data. Set Rows to 1 to practice pagination on a small database.
+Open [the directory](http://localhost:3001/) after an admin sign-in with MFA. The page is read-only. Users without a grant or recent second factor receive no directory data. Set Rows to 1 to practice pagination on a small database.
 
 ## 1. Define the read contract
 
@@ -35,7 +35,7 @@ The [service](api/app/services/directory_service.py) encodes a position in URL-s
 
 ## 4. Search and count
 
-The [dashboard](web/app/admin/Directory.tsx) waits 350 ms after typing and cancels stale requests. The [API client](web/app/admin/client.ts) sends a session token and disables caching. SQLAlchemy binds parameters and escapes wildcard characters so searching for an underscore matches an actual underscore. Pending users have no names to search, so clear the search to see them. The [responsive styles](web/app/admin/directory.css) switch from a table to stacked records on narrow screens.
+The dashboard (separate staff repository) waits 350 ms after typing and cancels stale requests. The API client (separate staff repository) sends a session token and disables caching. SQLAlchemy binds parameters and escapes wildcard characters so searching for an underscore matches an actual underscore. Pending users have no names to search, so clear the search to see them. The responsive styles (separate staff repository) switch from a table to stacked records on narrow screens.
 
 Statistics are global, fetched separately and refreshed on demand, on returning to the tab and every five minutes. A substring search or exact total can still scan many rows. Before scaling, measure query plans on representative data and evaluate trigram indexes and precomputed counts. The setup is not load-tested for millions of users.
 
@@ -47,4 +47,4 @@ An allowed read returns after the transaction commits. If audit insertion fails,
 
 ## 6. Verification
 
-Run alembic upgrade head on both development and separate test databases using the README instructions. Run python -m pytest -q tests/test_directory.py from api and npm test from web. The [database tests](api/tests/test_directory.py) cover ties, insertions between pages, projection, literal searches, filters, denial, audit failures and permission revocation. The [component tests](web/tests/directory.test.jsx) simulate API responses to check navigation, search, empty results, details and clearing data after denial.
+Run alembic upgrade head on both development and separate test databases using the README instructions. Run python -m pytest -q tests/test_directory.py from api and npm test from web. The [database tests](api/tests/test_directory.py) cover ties, insertions between pages, projection, literal searches, filters, denial, audit failures and permission revocation. The component tests (separate staff repository) simulate API responses to check navigation, search, empty results, details and clearing data after denial.
