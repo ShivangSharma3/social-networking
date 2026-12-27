@@ -15,6 +15,8 @@ profiles = sa.Table(
     ),
     sa.Column("username", sa.String(30), nullable=False),
     sa.Column("display_name", sa.String(80), nullable=False),
+    sa.Column("avatar_key", sa.String(64)),
+    sa.UniqueConstraint("avatar_key", name="uq_profiles_avatar_key"),
     sa.Column("bio", sa.String(500)),
     sa.Column("date_of_birth", sa.Date),
     sa.Column("gender", sa.String(40)),
