@@ -6,6 +6,8 @@ The Next.js frontend lives in `web/`. The FastAPI backend, PostgreSQL models and
 
 ## Checkpoint 3 · Profile pictures
 
+[3.7 · Audited admin picture removal](CHECKPOINT_3_7.md)
+
 [3.6 · Private profile picture editor](CHECKPOINT_3_6.md)
 
 [3.5 · Owner picture APIs and background cleanup](CHECKPOINT_3_5.md)
@@ -38,7 +40,7 @@ The Next.js frontend lives in `web/`. The FastAPI backend, PostgreSQL models and
 
 The UI is a local preview until Clerk is configured. This is a development starter. Do not deploy with real personal data yet.
 
-- [x] Production frontend build and local HTTP checks for /, /me and /admin
+- [x] Production frontend build and local HTTP checks for / and /me. The staff site runs separately
 - [x] PostgreSQL upgrade from empty database, one migration head and no schema drift
 - [x] 70 API tests with locally signed RSA tokens and a substituted signing key lookup
 - [x] Earlier Clerk login, signing key retrieval, MFA and admin access check
@@ -62,6 +64,10 @@ The UI is a local preview until Clerk is configured. This is a development start
 ## Web
 
 Use Node 20.19 or newer compatible Node release. In web run npm ci and npm run dev. Visit http://localhost:3000. For login copy web/.env.example to web/.env.local and fill in the publishable and secret keys from the same Clerk development application. Restart Next after changes. Keep the secret key server-side. Enable a second factor for the administrator.
+
+## Staff portal
+
+The member build has no admin page. Staff UI code and its browser tests live separately. Set ADMIN_ORIGIN to the exact staff origin on the API, for example http://localhost:3001. Missing configuration disables staff requests. Staff endpoints require a matching Clerk token, an active admin grant and recent MFA. The integration checks use disposable identities and call staff APIs directly.
 
 ## API
 
@@ -88,7 +94,7 @@ python -m app.operator_cli grant user_REPLACE_ME
 python -m app.operator_cli revoke user_REPLACE_ME
 ~~~
 
-Visit /admin directly. A granted user must have completed a second factor within 15 minutes. Sign out and sign back in with MFA to refresh. The HTML shells contain no private records. API authorization controls the data. See [Clerk session claims](https://clerk.com/docs/guides/sessions/session-tokens).
+Use a separate checkpoint 3 compatible staff client at http://localhost:3001/. A granted user must have completed a second factor within 15 minutes. Sign out and sign back in with MFA to refresh. The HTML shells contain no private records. API authorization controls the data. See [Clerk session claims](https://clerk.com/docs/guides/sessions/session-tokens).
 
 ## Tests
 

@@ -30,7 +30,7 @@ An uppercase partial username search returned only the synthetic member. Details
 
 PostgreSQL recorded nine allowed events under an active admin grant during this walkthrough. Six list reads covered initial loading, clearing the search, switching to one row, Next, Previous and restoring the page size. The other three covered totals, search and detail. The detail target matched the synthetic account. These events are separate from the nine events in the disposable database.
 
-To repeat the live check, sign in at [Admin](http://localhost:3000/admin) with fresh Clerk MFA. Verify the list and counts, search for a known member, open the result and clear the search. Do not copy tokens or MFA codes into logs.
+To repeat the live check, sign in at [Admin](http://localhost:3001/) with fresh Clerk MFA. Verify the list and counts, search for a known member, open the result and clear the search. Do not copy tokens or MFA codes into logs.
 
 ## 4. Read a real plan
 

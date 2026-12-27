@@ -12,7 +12,7 @@ app.add_exception_handler(AppError, handle_app_error)
 app.add_exception_handler(RequestValidationError, handle_validation_error)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.origin],
+    allow_origins=[o for o in (settings.origin, settings.admin_origin) if o],
     allow_methods=["GET", "PUT", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization"],
     expose_headers=["Retry-After"],

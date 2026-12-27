@@ -20,4 +20,14 @@ def identity(
     return verifier.verify(auth.credentials)
 
 
+def staff_identity(
+    auth: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+) -> dict:
+    """Check the issuing app. Services still enforce roles and MFA in PostgreSQL."""
+    if not auth:
+        raise InvalidSession()
+    return verifier.verify(auth.credentials, admin=True)
+
+
+StaffIdentity = Annotated[dict, Depends(staff_identity)]
 CurrentUser = Annotated[dict, Depends(identity)]

@@ -1,13 +1,20 @@
 const assert = require("node:assert/strict");
-const { createApi } = require(process.env.CLIENTS + "/profile/api.js");
-const { read, AccessError } = require(process.env.CLIENTS + "/admin/client.js");
+const { createApi } = require(process.env.CLIENTS + "/api.js");
 const signal = AbortSignal.timeout(15000);
 const token = (who) => async () => process.env[who];
 const [a, b] = ["A_TOKEN", "B_TOKEN"].map((who) =>
   createApi(token(who), signal),
 );
-const directory = (path = "", who = "A_TOKEN") =>
-  read(token(who), path, signal);
+class AccessError extends Error {}
+async function directory(path = "", who = "A_TOKEN") {
+  const response = await fetch(process.env.NEXT_PUBLIC_API_URL + "/v1/admin/users" + path, {
+    headers: { Authorization: "Bearer " + process.env[who] },
+    signal,
+  });
+  if (response.status === 403) throw new AccessError();
+  assert.equal(response.status, 200);
+  return response.json();
+}
 async function check() {
   const phase = process.argv[2];
   if (phase === "create") {

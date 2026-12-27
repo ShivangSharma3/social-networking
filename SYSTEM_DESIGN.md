@@ -6,7 +6,7 @@ Work in order. Each checkpoint includes the member experience, admin work and a 
 
 ## Proposed structure
 
-- `apps/web` — Next.js with TypeScript on Vercel. Use Clerk components and separate member and admin routes in one frontend.
+- `apps/web` — Next.js with TypeScript on Vercel. Keep the staff frontend in its own repository and deployment.
 - `apps/api` — FastAPI on Render. Start with one deployable API split into identity, profiles, administration and audit modules.
 - `apps/api/migrations/versions` — reviewed Alembic revisions for PostgreSQL. Keep migrations in version control.
 - `tests/e2e` and `docs/decisions` — browser journeys and short records of design choices.
@@ -15,7 +15,7 @@ Browser → Clerk for login. Browser → Render API with a Clerk session JWT as 
 
 ## 1 · Prove identity and isolation locally
 
-**Design only three screens.** At / show a short welcome and Clerk sign-in or registration. At /me show a private account card, an internal account ID during development and sign-out. At /admin show the authenticated administrator and a restricted access indicator. Include loading, expired-session, denied and retry states. Clear private content immediately when the active account changes.
+The member frontend serves / and /me. The staff site uses a separate origin.
 
 - [x] Set up web, API, local PostgreSQL, environment examples, linting and automated tests. Provide GET /healthz without internal details.
 - [x] Create the first migration. Accounts have a UUID primary key, unique required Clerk subject, status and creation time. Admin grants reference account IDs. Provision the first grant through an operator-only command using the service and DAO. No public grant endpoint.
@@ -48,7 +48,7 @@ Browser → Clerk for login. Browser → Render API with a Clerk session JWT as 
 - [x] **3.4 · [Image validation and processing](CHECKPOINT_3_4.md).** Verified bounded JPEG and PNG decoding, orientation, center crop, metadata removal and WebP storage round trips.
 - [x] **3.5 · [Owner picture APIs and cleanup worker](CHECKPOINT_3_5.md).** Verified upload, read, replacement, deletion, conflicting edits, API restart and cleanup recovery.
 - [x] **3.6 · [Private profile picture editor](CHECKPOINT_3_6.md).** Added local preview, upload, replacement and removal. Tested session changes and unsaved drafts.
-- [ ] **3.7 · Add audited admin removal.** Require fresh MFA, reason and version. Verify denied access and rollback if audit logging fails.
+- [x] **3.7 · [Audited admin picture removal](CHECKPOINT_3_7.md).** Verified fresh MFA, reason validation, stale versions, concurrent removals and audit rollback.
 - [ ] **3.8 · Verify end to end.** Test two accounts, private bucket access, failed writes, cleanup and restart. Measure image size and read latency. Record whether a CDN experiment is justified.
 
 - [ ] **Pass** — Reject malformed and oversized files. B cannot read, replace or delete A's picture. Failed replacement preserves the existing picture.

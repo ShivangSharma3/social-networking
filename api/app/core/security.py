@@ -13,7 +13,7 @@ class SessionVerifier:
             settings.issuer + "/.well-known/jwks.json", timeout=4
         )
 
-    def verify(self, token: str) -> dict:
+    def verify(self, token: str, *, admin: bool = False) -> dict:
         try:
             claims = jwt.decode(
                 token,
@@ -27,8 +27,10 @@ class SessionVerifier:
             raise IdentityUnavailable() from None
         except (jwt.PyJWTError, TypeError, ValueError):
             raise InvalidSession() from None
+        expected = self.settings.admin_origin if admin else self.settings.origin
         if (
-            claims["azp"] != self.settings.origin
+            not expected
+            or claims["azp"] != expected
             or claims.get("sts") == "pending"
             or not claims["sub"]
             or not claims["sid"]
