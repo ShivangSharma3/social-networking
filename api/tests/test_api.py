@@ -116,3 +116,46 @@ def test_key_service_unavailable(monkeypatch):
     assert response.status_code == 503
     assert response.json() == {"detail": "Identity service unavailable"}
     assert "no-store" in response.headers["cache-control"]
+
+
+def test_separate_staff_origin(monkeypatch):
+    from dataclasses import replace
+
+    origin = "http://localhost:3001"
+    monkeypatch.setattr(
+        auth.verifier, "settings", replace(auth.settings, admin_origin=origin)
+    )
+    sub = uuid.uuid4().hex
+    member, portal = headers(sub), headers(sub, azp=origin)
+    uid = client.put("/v1/me", headers=member).json()["id"]
+    assert client.get("/v1/me", headers=portal).status_code == 401
+    assert client.get("/v1/admin/users", headers=portal).status_code == 403
+    admin_service.change_admin(sub, True)
+    try:
+        for route in (
+            "me",
+            "users",
+            "users/stats",
+            f"users/{uid}",
+            f"users/{uid}/picture/status",
+        ):
+            assert client.get("/v1/admin/" + route, headers=member).status_code == 401
+        assert (
+            client.post(
+                f"/v1/admin/users/{uid}/picture/removal", headers=member, json={}
+            ).status_code
+            == 401
+        )
+        assert client.get("/v1/admin/users", headers=portal).status_code == 200
+        assert (
+            client.get(
+                "/v1/admin/users", headers=headers(sub, azp=origin, fva=[1, 16])
+            ).status_code
+            == 403
+        )
+        monkeypatch.setattr(
+            auth.verifier, "settings", replace(auth.settings, admin_origin=None)
+        )
+        assert client.get("/v1/admin/users", headers=portal).status_code == 401
+    finally:
+        admin_service.change_admin(sub, False)

@@ -134,6 +134,7 @@ def main():
             TEST_DATABASE_URL=url,
             CLERK_ISSUER=iss,
             WEB_ORIGIN=origin,
+            ADMIN_ORIGIN=origin,
             CLERK_AUDIENCE="",
         )
 

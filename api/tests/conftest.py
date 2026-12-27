@@ -7,6 +7,7 @@ assert os.environ.get("TEST_DATABASE_URL"), "Use a dedicated migrated test datab
 os.environ.update(
     DATABASE_URL=os.environ["TEST_DATABASE_URL"],
     CLERK_ISSUER="https://test.invalid",
+    ADMIN_ORIGIN="http://localhost:3000",
     WEB_ORIGIN="http://localhost:3000",
     CLERK_AUDIENCE="",
 )

@@ -33,7 +33,7 @@ from app.core.exceptions import (
     ProfileMissing,
     UnsupportedPicture,
 )
-from app.dependencies.auth import CurrentUser
+from app.dependencies.auth import CurrentUser, StaffIdentity
 from app.dependencies.pictures import limit_write, picture_store
 from app.schemas.moderation import PictureStatus, Removal
 from app.schemas.profile import ProfileView
@@ -280,7 +280,7 @@ ADMIN_PATH = "/admin/users/{account_id}/picture"
 
 
 @router.get(ADMIN_PATH + "/status", responses=failures(422))
-def moderation_status(account_id: UUID, user: CurrentUser) -> PictureStatus:
+def moderation_status(account_id: UUID, user: StaffIdentity) -> PictureStatus:
     return moderation.moderate(user, account_id)
 
 
@@ -302,7 +302,7 @@ def unique_fields(pairs):
     },
 )
 async def moderate_picture(
-    request: Request, account_id: UUID, user: CurrentUser
+    request: Request, account_id: UUID, user: StaffIdentity
 ) -> PictureStatus:
     limit_write(user["sub"])
     if (
