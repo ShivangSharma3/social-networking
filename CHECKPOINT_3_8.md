@@ -4,11 +4,11 @@
 
 ## 1. Trace identity from the browser to storage
 
-[Browser setup](api/checks/picture_browser.py) creates the accounts, grants one administrator and starts the API. [Chrome test](api/checks/picture_browser.cjs) bundles the actual React account, editor and directory components with a test provider for Clerk's UI hooks. Chrome used a real loopback page and normal cross-origin checks. The initial intercepted page was blocked by Chrome's loopback policy. Serving it over HTTP resolved that fixture issue. Two complete runs passed.
+[Browser setup](api/checks/picture_browser.py) creates the accounts, grants one administrator and starts the API. [Chrome test](api/checks/picture_browser.cjs) bundles the member account and picture editor with a test provider for Clerk's UI hooks. The browser opens a loopback page. The test calls the separate moderation API over HTTP with a synthetic staff token. This fixture uses one test origin. The distinct-origin checks in [test_api.py](api/tests/test_api.py) verify that member tokens fail on staff routes and staff tokens fail on member routes.
 
 1. Alice chose a picture, then signed out before saving. The preview disappeared.
 2. Alice uploaded a picture. Bob opened an empty profile and uploaded a different picture. Returning to Alice restored Alice’s image. The test compared decoded dimensions and the contents of the returned files.
-3. Alice replaced her picture. A moderator checked status, entered a reason and confirmed removal. Alice saw Add picture. Bob retained his own image and could remove it.
+3. Alice replaced her picture. The test checked picture status and submitted a reason and version through the moderation API. Alice saw Add picture. Bob retained his own image and could remove it.
 4. Three obsolete objects were cleaned up. A final worker invocation found no outstanding job.
 
 [HTTP verification](api/checks/picture_e2e.py) independently checked authorization. The API looks up the account using the signed subject. GET with an extra account ID still returned the caller’s bytes. PUT and DELETE rejected the extra target with 422. An unauthenticated read returned 401. A moderator without a personal picture received 404 from the owner endpoint. A regular member and an admin with stale MFA both received 403 on removal. One authorized removal produced one matching success event.
@@ -77,7 +77,7 @@ npm install --prefix "$tools_dir" --no-save playwright-core@1.66.1 esbuild@0.28.
 NODE_PATH="$tools_dir/node_modules" python -m checks.picture_browser
 ```
 
-Run `python -m checks.storage --emulator` in the optional storage-test environment from [3.3](CHECKPOINT_3_3.md). The full regression run passed 137 backend tests on a migrated disposable database and 24 frontend tests. Ruff, TypeScript and the Next.js production build passed. One existing Starlette test-client deprecation warning remains.
+Run `python -m checks.storage --emulator` in the optional storage-test environment from [3.3](CHECKPOINT_3_3.md). The full regression run passed 138 backend tests on a migrated disposable database and 16 member frontend tests. Ruff, TypeScript and the Next.js production build passed. One existing Starlette test-client deprecation warning remains.
 
 ## 7. Hosted verification still required
 
