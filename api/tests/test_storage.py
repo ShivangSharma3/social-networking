@@ -9,7 +9,13 @@ from app.db.database import Session
 from app.storage import build_store
 from app.storage.base import MAX_BYTES, PictureExists, PictureMissing, StorageError
 from app.storage.local import LocalPictureStore
-from checks.storage import SAMPLE
+from checks.storage import processed_sample
+
+
+@pytest.fixture(scope="module")
+def sample():
+    return processed_sample()
+
 
 KEY = "avatars/" + "a" * 32 + ".webp"
 
@@ -22,16 +28,16 @@ def local(tmp_path, monkeypatch):
     return build_store()
 
 
-def test_reserved_key_round_trip_and_cleanup(local):
+def test_reserved_key_round_trip_and_cleanup(sample, local):
     with Session() as db:
         uid = account_dao.provision(db, uuid4().hex).id
         profile_dao.insert_profile(
             db, uid, {"username": uid.hex[:20], "display_name": "Demo"}
         )
         key = media_dao.reserve(db, uid)
-        local.put(key, SAMPLE)
+        local.put(key, sample)
         row = profile_dao.change_picture(db, uid, 1, key)
-        assert build_store().get(row.avatar_key) == SAMPLE
+        assert build_store().get(row.avatar_key) == sample
         profile_dao.change_picture(db, uid, 2, None)
         job = media_dao.claim_due(db)
         assert job.object_key == key
@@ -45,31 +51,31 @@ def test_reserved_key_round_trip_and_cleanup(local):
 @pytest.mark.parametrize(
     "bad", ["../other", "avatars/../secret", "/tmp/file", "avatars/x.webp", KEY + "\n"]
 )
-def test_invalid_keys_never_reach_storage(local, bad):
+def test_invalid_keys_never_reach_storage(sample, local, bad):
     with pytest.raises(ValueError):
-        local.put(bad, SAMPLE)
+        local.put(bad, sample)
     with pytest.raises(ValueError):
         local.get(bad)
     with pytest.raises(ValueError):
         local.delete(bad)
 
 
-def test_bounded_webp(local):
-    for data in (b"", b"unprocessed file", SAMPLE + bytes(MAX_BYTES)):
+def test_bounded_webp(sample, local):
+    for data in (b"", b"unprocessed file", sample + bytes(MAX_BYTES)):
         with pytest.raises(ValueError):
             local.put(KEY, data)
-    local.put(KEY, SAMPLE)
+    local.put(KEY, sample)
     (local.directory / KEY.split("/")[1]).write_bytes(b"truncated")
     with pytest.raises(StorageError):
         local.get(KEY)
 
 
-def test_local_private_directory_and_links(tmp_path, local):
+def test_local_private_directory_and_links(sample, tmp_path, local):
     tmp_path.chmod(0o755)
     with pytest.raises(ValueError):
         LocalPictureStore(tmp_path)
     outside = tmp_path / "other"
-    outside.write_bytes(SAMPLE)
+    outside.write_bytes(sample)
     (local.directory.parent / KEY).symlink_to(outside)
     with pytest.raises(StorageError):
         local.get(KEY)
@@ -77,17 +83,17 @@ def test_local_private_directory_and_links(tmp_path, local):
     assert outside.exists()
 
 
-def test_local_atomic_create(local):
+def test_local_atomic_create(sample, local):
     def put(_):
         try:
-            local.put(KEY, SAMPLE)
+            local.put(KEY, sample)
             return True
         except PictureExists:
             return False
 
     with ThreadPoolExecutor(2) as pool:
         assert sum(pool.map(put, range(2))) == 1
-    assert local.get(KEY) == SAMPLE
+    assert local.get(KEY) == sample
 
 
 def test_configuration_fails_closed(local, monkeypatch):

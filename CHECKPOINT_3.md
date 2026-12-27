@@ -1,6 +1,6 @@
 # Checkpoint 3 · Private profile pictures
 
-**3.1–3.3 complete locally.** The remaining architecture is planned. Members with a saved profile can add, replace and remove one picture. The existing initials stay visible until a picture loads. Only the owner can fetch the image. An administrator with recent MFA can remove it with an audited reason. Admin directory responses remain unchanged.
+**3.1–3.4 complete locally.** The remaining architecture is planned. Members with a saved profile can add, replace and remove one picture. The existing initials stay visible until a picture loads. Only the owner can fetch the image. An administrator with recent MFA can remove it with an audited reason. Admin directory responses remain unchanged.
 
 The first release uses a private S3-compatible bucket and the existing FastAPI service. R2 Standard is recommended for hosting. A CDN is a later experiment because a private picture has just one authorized viewer.
 
@@ -63,7 +63,7 @@ An admin-only moderation response can provide the current version and picture pr
 
 Suppose the profile points to image A at version 7.
 
-1. Check the active account and enforce bounded upload size. Proposed starting limits are one JPEG or PNG up to 5 MiB and 12 million decoded pixels. Bound request overhead, processing time and simultaneous decodes as well.
+1. Check the active account and enforce bounded upload size. Accept one static JPEG or PNG up to 5 MiB, 12 million pixels and 16,384 pixels per side. Bound request overhead, processing time and simultaneous decodes as well.
 2. Verify the decoded format, reject malformed or animated input, apply orientation, center-crop, resize to 512 × 512 and re-encode to static WebP without EXIF or GPS metadata. Show the crop in the UI. Discard the original. See [OWASP file upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
 3. Reserve a fresh key B in a short transaction. Upload the processed picture to B outside the database transaction. A stays visible throughout.
 4. In a second short transaction, confirm the reservation is valid and the account is still active. Update the owner's profile only if its version is still 7. Set the key to B and the version to 8, consume the reservation and enqueue cleanup of A. Commit together.
@@ -85,7 +85,7 @@ PostgreSQL cannot roll back a bucket write. Durable cleanup closes this gap. A s
 - [x] **3.1 · [Picture contract and placeholder](CHECKPOINT_3_1.md).** Defined owner and moderation requests, errors and limits. Verified read-only picture presence, live initials, empty state and cancellation.
 - [x] **3.2 · [Picture persistence and durable cleanup](CHECKPOINT_3_2.md).** Migrated avatar keys, cleanup jobs and audit reasons. Verified rollback, competing updates and worker leases.
 - [x] **3.3 · [Private storage adapters](CHECKPOINT_3_3.md).** Verified private local storage and S3 emulation including unsigned read denial. Real R2 bucket verification remains a hosted deployment task.
-- [ ] **3.4 · Process images safely.** Bound streaming and decoding, normalize orientation, crop, resize and strip metadata. Test valid JPEG and PNG, corrupt input, excessive dimensions and size limits.
+- [x] **3.4 · [Image validation and processing](CHECKPOINT_3_4.md).** Verified bounded JPEG and PNG decoding, orientation, center crop, metadata removal and WebP storage round trips.
 - [ ] **3.5 · Implement owner APIs and cleanup.** Add upload, read, replace and delete. Test two simultaneous writes, crash recovery, retry safety and failed replacement.
 - [ ] **3.6 · Build the profile editor.** Add preview, upload progress or pending state, replacement and removal. Test sign-out, account switches and unsaved text.
 - [ ] **3.7 · Add audited admin removal.** Require fresh MFA, reason and version. Verify denied access and rollback if audit logging fails.

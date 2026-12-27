@@ -135,7 +135,7 @@
           "file": {
             "type": "string",
             "format": "binary",
-            "description": "One static JPEG or PNG. Up to 5,242,880 bytes and 12,000,000 decoded pixels."
+            "description": "One static JPEG or PNG. Up to 5,242,880 bytes, 12,000,000 decoded pixels and 16,384 pixels per side."
           },
           "version": {"type": "integer", "minimum": 1, "maximum": 2147483647}
         },
@@ -243,13 +243,13 @@
         }
       },
       "PICTURE_TOO_LARGE": {
-        "description": "Choose a file up to 5 MiB and 12 million pixels.",
+        "description": "Use up to 5 MiB, 12 million pixels and 16,384 pixels per side.",
         "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
         "content": {
           "application/json": {
             "schema": {"$ref": "#/components/schemas/PictureError"},
             "example": {
-              "error": {"code": "PICTURE_TOO_LARGE", "message": "Choose a file up to 5 MiB and 12 million pixels."}
+              "error": {"code": "PICTURE_TOO_LARGE", "message": "Use up to 5 MiB, 12 million pixels and 16,384 pixels per side."}
             }
           }
         }

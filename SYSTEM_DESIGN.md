@@ -45,7 +45,7 @@ Browser → Clerk for login. Browser → Render API with a Clerk session JWT as 
 - [x] **3.1 · [Picture contract and placeholder](CHECKPOINT_3_1.md).** Defined owner and moderation requests, errors and limits. Verified read-only picture presence, live initials, empty state and cancellation.
 - [x] **3.2 · [Picture persistence and durable cleanup](CHECKPOINT_3_2.md).** Migrated avatar keys, cleanup jobs and audit reasons. Verified rollback, competing updates and worker leases.
 - [x] **3.3 · [Private storage adapters](CHECKPOINT_3_3.md).** Verified private local storage and S3 emulation including unsigned read denial. Real R2 bucket verification remains a hosted deployment task.
-- [ ] **3.4 · Process images safely.** Bound streaming and decoding, normalize orientation, crop, resize and strip metadata. Test valid JPEG and PNG, corrupt input, excessive dimensions and size limits.
+- [x] **3.4 · [Image validation and processing](CHECKPOINT_3_4.md).** Verified bounded JPEG and PNG decoding, orientation, center crop, metadata removal and WebP storage round trips.
 - [ ] **3.5 · Implement owner APIs and cleanup.** Add upload, read, replace and delete. Test two simultaneous writes, crash recovery, retry safety and failed replacement.
 - [ ] **3.6 · Build the profile editor.** Add preview, upload progress or pending state, replacement and removal. Test sign-out, account switches and unsaved text.
 - [ ] **3.7 · Add audited admin removal.** Require fresh MFA, reason and version. Verify denied access and rollback if audit logging fails.

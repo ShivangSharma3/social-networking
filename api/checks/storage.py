@@ -2,28 +2,34 @@
 
 import argparse
 import logging
-from base64 import b64decode
+from io import BytesIO
 from uuid import uuid4
 
+from PIL import Image
+
+from app.services.image_processor import process_picture
 from app.storage import build_store
 from app.storage.base import PictureExists, PictureMissing, PictureStore
 from app.storage.local import LocalPictureStore
 from app.storage.s3 import S3PictureStore
 
-# Synthetic solid-color 512 x 512 WebP.
-SAMPLE = b64decode(
-    "UklGRi4AAABXRUJQVlA4TCIAAAAv/8F/AAfQqhLVrP8BgUCyv/cMRfQ/4z//+c9//vOf//wf"
-)
+
+def processed_sample():
+    with Image.new("RGB", (900, 600), "#456") as image, BytesIO() as source:
+        image.save(source, format="PNG")
+        source.seek(0)
+        return process_picture(source, "image/png")
 
 
 def exercise(store: PictureStore, verify):
+    sample = processed_sample()
     key = f"avatars/{uuid4().hex}.webp"
-    store.put(key, SAMPLE)
+    store.put(key, sample)
     try:
-        assert store.get(key) == SAMPLE
-        verify(key)
+        assert store.get(key) == sample
+        verify(key, sample)
         try:
-            store.put(key, SAMPLE)
+            store.put(key, sample)
         except PictureExists:
             pass
         else:
@@ -46,11 +52,11 @@ def local():
     if not isinstance(store, LocalPictureStore):
         raise ValueError("This check requires local storage")
 
-    def verify(key):
+    def verify(key, sample):
         path = store.directory.parent / key
         assert path.stat().st_mode & 0o777 == 0o600
         assert path.parent.stat().st_mode & 0o777 == 0o700
-        assert build_store().get(key) == SAMPLE
+        assert build_store().get(key) == sample
 
     exercise(store, verify)
 
@@ -88,7 +94,7 @@ def emulator():
         bucket = "private-picture-test"
         signed.create_bucket(Bucket=bucket)
 
-        def verify(key):
+        def verify(key, sample):
             metadata = signed.head_object(Bucket=bucket, Key=key)
             assert metadata["ContentType"] == "image/webp"
             assert metadata["CacheControl"] == "private, no-store"

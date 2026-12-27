@@ -39,3 +39,19 @@ class ProfileVersionConflict(AppError):
 
 class InvalidCursor(AppError):
     pass
+
+
+class PictureTooLarge(AppError):
+    pass
+
+
+class UnsupportedPicture(AppError):
+    pass
+
+
+class InvalidPicture(AppError):
+    pass
+
+
+class ProcessingUnavailable(AppError):
+    pass
