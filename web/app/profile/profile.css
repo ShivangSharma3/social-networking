@@ -148,6 +148,7 @@
   width: 100%;
   display: block;
 }
+.member .profile-photo,
 .member .picture-placeholder {
   position: relative;
   background: #e6efbd;
@@ -292,4 +293,60 @@
 }
 .member .load button {
   margin: 10px;
+}
+
+.member .picture-editor {
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+.member img.profile-photo {
+  display: block;
+  object-fit: cover;
+  object-position: center;
+  image-orientation: from-image;
+}
+.member img.candidate {
+  width: 132px;
+  height: 132px;
+  margin-top: -64px;
+}
+.member .photo-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px 14px;
+  flex-wrap: wrap;
+  padding: 0 14px;
+}
+.member .photo-actions button {
+  font-size: 14px;
+  padding: 10px 16px;
+}
+.member .photo-actions .plain {
+  padding: 10px 4px;
+}
+.member .photo-actions .danger {
+  background: #923f31;
+}
+.member .photo-actions .choose-photo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #e7f0e4;
+  color: #194a39;
+}
+.member .photo-actions .choose-photo:hover {
+  background: #d6e7d1;
+}
+.member .photo-note {
+  width: 100%;
+  font-size: 13px;
+  color: #51695d;
+}
+.member .picture-editor p[role="alert"] {
+  margin: 10px 20px;
+  font-size: 14px;
+}
+.member .picture-editor input[type="file"][hidden] {
+  display: none;
 }

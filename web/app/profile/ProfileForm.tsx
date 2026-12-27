@@ -8,6 +8,7 @@ import {
   type Field,
   type Profile,
 } from "./api";
+import PictureEditor from "./PictureEditor";
 import Preview from "./Preview";
 import Review from "./Review";
 import { useUsername } from "./useUsername";
@@ -20,6 +21,8 @@ type Props = {
 export default function ProfileForm({ api, profile, onSaved }: Props) {
   const [base, setBase] = useState(profile);
   const [draft, setDraft] = useState(() => toDraft(profile));
+  const [pictureNotice, setPictureNotice] = useState("");
+  const [pictureOpen, setPictureOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [latest, setLatest] = useState<Profile>();
@@ -29,6 +32,7 @@ export default function ProfileForm({ api, profile, onSaved }: Props) {
   const rejected = !!taken && taken === draft.username;
   const disabled =
     busy ||
+    pictureOpen ||
     !Object.keys(delta).length ||
     !draft.display_name.trim() ||
     (!base && (rejected || !check.available));
@@ -219,6 +223,7 @@ export default function ProfileForm({ api, profile, onSaved }: Props) {
                   <button
                     type="button"
                     className="plain"
+                    disabled={pictureOpen}
                     onClick={() => onSaved(base, "")}
                   >
                     Cancel
@@ -229,7 +234,37 @@ export default function ProfileForm({ api, profile, onSaved }: Props) {
           </form>
         )}
       </div>
-      <Preview draft={draft} live />
+      <Preview draft={draft} live>
+        {base ? (
+          <>
+            {" "}
+            <PictureEditor
+              key={(latest ?? base).version}
+              api={api}
+              profile={latest ?? base}
+              name={draft.display_name}
+              disabled={busy || !!latest}
+              onOpen={(open) => {
+                setPictureOpen(open);
+                setPictureNotice("");
+              }}
+              onSaved={(updated, message) => {
+                setPictureNotice(message);
+                setBase(updated);
+                setPictureOpen(false);
+                setError("");
+              }}
+              onConflict={(updated) => {
+                setPictureOpen(false);
+                setLatest(updated);
+              }}
+            />
+            <div className="photo-note" role="status">
+              {pictureNotice || "Picture changes save separately."}
+            </div>
+          </>
+        ) : undefined}
+      </Preview>
     </div>
   );
 }

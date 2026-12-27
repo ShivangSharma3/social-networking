@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { SignOutButton, useClerk } from "@clerk/nextjs";
 import { createApi, ApiError, type Api, type Profile, toDraft } from "./api";
 import ProfileForm from "./ProfileForm";
+import PictureEditor from "./PictureEditor";
 import Preview from "./Preview";
 import "./profile.css";
 
@@ -15,6 +16,7 @@ export default function Member({
   const [state, setState] = useState<Ready>();
   const [error, setError] = useState("");
   const [attempt, retry] = useState(0);
+  const [pictureOpen, setPictureOpen] = useState(false);
   const [edit, setEdit] = useState(false);
   const [notice, setNotice] = useState("");
   useEffect(() => {
@@ -40,6 +42,7 @@ export default function Member({
     if (!state) return;
     setState({ ...state, profile });
     setEdit(false);
+    setPictureOpen(false);
     setNotice(message);
   }
   const profile = state?.profile;
@@ -76,6 +79,7 @@ export default function Member({
               ))}
             </dl>
             <button
+              disabled={pictureOpen}
               onClick={() => {
                 setNotice("");
                 setEdit(true);
@@ -84,7 +88,22 @@ export default function Member({
               Edit profile
             </button>
           </div>
-          <Preview draft={toDraft(profile)} />
+          <Preview draft={toDraft(profile)}>
+            <PictureEditor
+              key={profile.version}
+              api={state.api}
+              profile={profile}
+              name={profile.display_name}
+              onOpen={setPictureOpen}
+              onSaved={saved}
+              onConflict={(latest) =>
+                saved(
+                  latest,
+                  "Profile refreshed. Review the latest picture before trying again.",
+                )
+              }
+            />
+          </Preview>
         </div>
       )}
       <footer>

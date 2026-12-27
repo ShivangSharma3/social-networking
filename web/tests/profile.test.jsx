@@ -148,6 +148,7 @@ test("retry a failed availability check without retyping", async () => {
 
 test("onboarding uses a local silhouette, then reacts to the name without fetching an image", async () => {
   await mount(reply({}, 404));
+  expect(q("input[type=file]")).toBeNull();
   const picture = () => q('article [role="img"]');
   expect(picture().getAttribute("aria-label")).toBe(
     "Profile picture placeholder",
@@ -167,11 +168,200 @@ test("the saved card and the editor share the placeholder and cancel restores it
   await mount();
   const text = () => q('article [role="img"]').textContent;
   expect(text()).toBe("A");
-  expect(q('article img, input[type="file"]')).toBeNull();
+  expect(q("article img")).toBeNull();
+  expect(q("input[type=file]").accept).toBe("image/jpeg,image/png");
   await click(q(".profile-grid button"));
   await type("display_name", "Kim Lee");
   expect(text()).toBe("KL");
   await click(q(".actions .plain"));
   expect(text()).toBe("A");
   expect(request).toHaveBeenCalledTimes(2);
+});
+
+const withPicture = { ...profile, version: 2, has_picture: true };
+const webp = () => ({
+  ok: true,
+  headers: new Headers({ "Content-Type": "image/webp" }),
+  blob: async () => new Blob(["processed"], { type: "image/webp" }),
+});
+function mockUrls() {
+  let id = 0;
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static createObjectURL = vi.fn(() => "blob:picture-" + ++id);
+      static revokeObjectURL = vi.fn();
+    },
+  );
+}
+const photoButton = (label) =>
+  Array.from(host.querySelectorAll(".picture-editor button")).find(
+    (b) => b.textContent === label,
+  );
+async function choose(type = "image/png", width = 500, height = 400) {
+  const el = q("input[type=file]");
+  Object.defineProperty(el, "files", {
+    configurable: true,
+    value: [new File(["bytes"], "private.png", { type })],
+  });
+  await act(async () =>
+    el.dispatchEvent(new Event("change", { bubbles: true })),
+  );
+  const image = q(".candidate");
+  if (!image) return;
+  expect(photoButton("Save picture").disabled).toBe(true);
+  Object.defineProperties(image, {
+    naturalWidth: { value: width },
+    naturalHeight: { value: height },
+  });
+  await act(async () => image.dispatchEvent(new Event("load")));
+}
+test("local preview, multipart upload, private read and confirmed removal", async () => {
+  mockUrls();
+  await mount();
+  await choose();
+  expect(q(".candidate").src).toBe("blob:picture-1");
+  await click(photoButton("Cancel"));
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:picture-1");
+  await choose();
+  expect(request).toHaveBeenCalledTimes(2);
+  request
+    .mockResolvedValueOnce(reply(withPicture))
+    .mockResolvedValueOnce(webp());
+  await click(photoButton("Save picture"));
+  const [, put] = request.mock.calls[2];
+  expect(put.method).toBe("PUT");
+  expect(put.body).toBeInstanceOf(FormData);
+  expect(put.body.get("file").name).toBe("avatar.png");
+  expect(put.body.get("version")).toBe("1");
+  expect(put.headers).toEqual({ Authorization: "Bearer test" });
+  const [url, get] = request.mock.calls[3];
+  expect(url).toMatch(/\/me\/profile\/picture$/);
+  expect(get).toMatchObject({
+    method: "GET",
+    cache: "no-store",
+    headers: { Authorization: "Bearer test" },
+  });
+  expect(q("article img").src).toBe("blob:picture-3");
+  await click(photoButton("Remove"));
+  await click(photoButton("Cancel"));
+  expect(request).toHaveBeenCalledTimes(4);
+  await click(photoButton("Remove"));
+  request.mockResolvedValueOnce(reply({ ...profile, version: 3 }));
+  await click(photoButton("Yes, remove"));
+  expect(request.mock.calls.at(-1)[0]).toContain("picture?version=2");
+  expect(request.mock.calls.at(-1)[1].method).toBe("DELETE");
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:picture-3");
+  expect(q("article img")).toBeNull();
+});
+test("picture changes keep unsaved text and advance its version", async () => {
+  mockUrls();
+  await mount();
+  await click(q(".profile-grid button"));
+  await type("bio", "unsaved");
+  await choose("image/jpeg");
+  expect(q("[type=submit]").disabled).toBe(true);
+  request
+    .mockResolvedValueOnce(reply(withPicture))
+    .mockResolvedValueOnce(webp());
+  await click(photoButton("Save picture"));
+  expect(q("#bio").value).toBe("unsaved");
+  request
+    .mockResolvedValueOnce(
+      reply({ ...withPicture, bio: "unsaved", version: 3 }),
+    )
+    .mockResolvedValueOnce(webp());
+  await click(q("[type=submit]"));
+  expect(JSON.parse(request.mock.calls.at(-2)[1].body)).toEqual({
+    bio: "unsaved",
+    version: 2,
+  });
+});
+test("reject unsupported and excessive dimensions locally", async () => {
+  mockUrls();
+  await mount();
+  await choose("image/gif");
+  expect(host.textContent).toContain("Choose a JPEG");
+  await choose("image/png", 4000, 4000);
+  expect(host.textContent).toContain("12 million");
+  expect(request).toHaveBeenCalledTimes(2);
+});
+test.each([409, 503])(
+  "reconcile %i without replaying a write",
+  async (status) => {
+    mockUrls();
+    await mount();
+    await choose();
+    request
+      .mockResolvedValueOnce(reply({}, status))
+      .mockResolvedValueOnce(reply({ ...profile, version: 3 }));
+    await click(photoButton("Save picture"));
+    if (status === 503) await click(photoButton("Refresh profile"));
+    expect(request.mock.calls.map(([, opts]) => opts.method)).toEqual([
+      "PUT",
+      "GET",
+      "PUT",
+      "GET",
+    ]);
+    expect(host.textContent).toContain("Profile refreshed");
+    expect(q(".candidate")).toBeNull();
+  },
+);
+test("unmount cancels a private read and a late response cannot cross sessions", async () => {
+  mockUrls();
+  let resolve;
+  request
+    .mockResolvedValueOnce(reply({ id: "id1" }))
+    .mockResolvedValueOnce(reply(withPicture))
+    .mockReturnValueOnce(
+      new Promise((r) => {
+        resolve = r;
+      }),
+    );
+  await act(async () =>
+    root.render(<Member key="first" getToken={getToken} />),
+  );
+  const signal = request.mock.calls.at(-1)[1].signal;
+  await act(async () => root.render(null));
+  expect(signal.aborted).toBe(true);
+  await mount(reply({ ...profile, display_name: "Bob" }));
+  await act(async () => resolve(webp()));
+  expect(host.textContent).toContain("Bob");
+  expect(URL.createObjectURL).not.toHaveBeenCalled();
+});
+
+test("retry a rejected image response, then replace and release both old URLs", async () => {
+  mockUrls();
+  request
+    .mockResolvedValueOnce(reply({ id: "id1" }))
+    .mockResolvedValueOnce(reply(withPicture))
+    .mockResolvedValueOnce({
+      ok: true,
+      headers: new Headers({ "Content-Type": "text/html" }),
+    });
+  await act(async () => root.render(<Member getToken={getToken} />));
+  expect(q("article img")).toBeNull();
+  expect(URL.createObjectURL).not.toHaveBeenCalled();
+  request.mockResolvedValueOnce(webp());
+  await click(photoButton("Retry"));
+  expect(q("article img").src).toBe("blob:picture-1");
+  await choose("image/jpeg");
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:picture-1");
+  let finish;
+  request
+    .mockReturnValueOnce(
+      new Promise((r) => {
+        finish = r;
+      }),
+    )
+    .mockResolvedValueOnce(webp());
+  await click(photoButton("Save picture"));
+  expect(photoButton("Uploading…").disabled).toBe(true);
+  expect(photoButton("Cancel").disabled).toBe(true);
+  expect(request.mock.calls.at(-1)[1].body.get("version")).toBe("2");
+  await act(async () => finish(reply({ ...withPicture, version: 3 })));
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:picture-2");
+  expect(q("article img").src).toBe("blob:picture-3");
+  await act(async () => root.render(null));
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:picture-3");
 });
