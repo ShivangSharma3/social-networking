@@ -19,7 +19,7 @@ from app.schemas.profile import (
 from app.services.account_service import require_active_account
 
 
-def _owner_view(row) -> ProfileView:
+def owner_view(row) -> ProfileView:
     return ProfileView.model_validate(
         {**row, "has_picture": row["avatar_key"] is not None}
     )
@@ -40,7 +40,7 @@ def create_profile(subject: str, data: ProfileCreate) -> ProfileView:
             account = require_active_account(db, subject)
             # A separate availability query cannot guarantee a successful insert.
             row = profile_dao.insert_profile(db, account.id, fields)
-            return _owner_view(row)
+            return owner_view(row)
     except IntegrityError as exc:
         # The failed transaction has already rolled back. Only map known conflicts.
         constraint = exc.orig.diag.constraint_name
@@ -57,7 +57,7 @@ def get_profile(subject: str) -> ProfileView:
         row = profile_dao.find_by_account(db, account.id)
         if row is None:
             raise ProfileMissing()
-        return _owner_view(row)
+        return owner_view(row)
 
 
 def update_profile(subject: str, data: ProfileUpdate) -> ProfileView:
@@ -71,4 +71,4 @@ def update_profile(subject: str, data: ProfileUpdate) -> ProfileView:
             if profile_dao.find_by_account(db, account.id) is None:
                 raise ProfileMissing()
             raise ProfileVersionConflict()
-        return _owner_view(row)
+        return owner_view(row)

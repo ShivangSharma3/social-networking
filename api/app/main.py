@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.exceptions import AppError
 from app.core.handlers import handle_app_error, handle_validation_error
 from app.dependencies.auth import settings
-from app.routes.v1 import accounts, admin, profiles
+from app.routes.v1 import accounts, admin, pictures, profiles
 
 app = FastAPI()
 app.add_exception_handler(AppError, handle_app_error)
@@ -13,8 +13,9 @@ app.add_exception_handler(RequestValidationError, handle_validation_error)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.origin],
-    allow_methods=["GET", "PUT", "POST", "PATCH"],
+    allow_methods=["GET", "PUT", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization"],
+    expose_headers=["Retry-After"],
 )
 
 
@@ -33,3 +34,4 @@ def health():
 app.include_router(accounts.router, prefix="/v1")
 app.include_router(admin.router, prefix="/v1")
 app.include_router(profiles.router, prefix="/v1")
+app.include_router(pictures.router, prefix="/v1")

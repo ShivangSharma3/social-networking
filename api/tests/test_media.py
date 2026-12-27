@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from app.dao import account_dao, admin_dao, media_dao, profile_dao
 from app.db.database import Session
 from app.models import accounts, audit, media_jobs
-from app.services.profile_service import _owner_view
+from app.services.profile_service import owner_view
 
 
 @pytest.fixture
@@ -47,7 +47,7 @@ def test_replace_remove_and_stale_version(db):
     row = profile_dao.change_picture(db, uid, 1, a)
     assert row.version == 2 and job(db, a) is None
     assert profile_dao.change_picture(db, uid, 2, a) is None
-    view = _owner_view(row)
+    view = owner_view(row)
     assert view.has_picture and a not in view.model_dump_json()
     b = media_dao.reserve(db, uid)
     assert profile_dao.change_picture(db, uid, 1, b) is None
@@ -57,7 +57,7 @@ def test_replace_remove_and_stale_version(db):
     assert profile_dao.update_if_current(db, uid, 2, {"bio": "stale"}) is None
     assert profile_dao.update_if_current(db, uid, 3, {"bio": "text"}).avatar_key == b
     removed = profile_dao.change_picture(db, uid, 4, None)
-    assert removed.version == 5 and not _owner_view(removed).has_picture
+    assert removed.version == 5 and not owner_view(removed).has_picture
     assert job(db, b).state == "queued"
     assert profile_dao.change_picture(db, uid, 5, None) is None
     with pytest.raises(ValueError):
