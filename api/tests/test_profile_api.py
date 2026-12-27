@@ -291,3 +291,35 @@ def test_patch_preflight():
     )
     assert response.status_code == 200
     assert "PATCH" in response.headers["access-control-allow-methods"]
+
+
+def test_picture_presence_is_owner_output_only():
+    h, _, created = onboard()
+    current = client.get(PATH, headers=h).json()
+    edited = client.patch(PATH, headers=h, json={"version": 1, "bio": "Hi"}).json()
+    for view in (created, current, edited):
+        assert view["has_picture"] is False
+        assert "avatar_key" not in view and "picture_url" not in view
+    assert edited["version"] == 2
+
+
+@pytest.mark.parametrize(
+    "field,value", [("has_picture", True), ("avatar_key", "private/key")]
+)
+def test_reject_picture_fields_without_reflecting_or_writing_them(field, value):
+    h, _ = signup()
+    data = payload()
+    invalid = client.post(PATH, headers=h, json={**data, field: value})
+    assert client.get(PATH, headers=h).status_code == 404
+    saved = client.post(PATH, headers=h, json=data).json()
+    patch = client.patch(
+        PATH, headers=h, json={"version": 1, "bio": "unexpected", field: value}
+    )
+    for res in (invalid, patch):
+        assert res.status_code == 422
+        assert "no-store" in res.headers["cache-control"]
+        issue = res.json()["detail"][0]
+        assert issue["loc"] == ["body", field]
+        assert issue["type"] == "extra_forbidden"
+        assert "input" not in issue
+    assert client.get(PATH, headers=h).json() == saved

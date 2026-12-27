@@ -40,8 +40,17 @@ Browser → Clerk for login. Browser → Render API with a Clerk session JWT as 
 
 ## 3 · Add profile pictures
 
-- [ ] Start with a placeholder. Accept limited-size JPEG or PNG uploads through the API. Check decoded format and pixel count, re-encode without metadata and store under random keys in private object storage. Store only the key in PostgreSQL.
-- [ ] Authorize image reads and replacements. Clean up failed uploads and replaced objects. Give admins an audited removal action with a reason.
+[Architecture and implementation guide](CHECKPOINT_3.md)
+
+- [x] **3.1 · [Picture contract and placeholder](CHECKPOINT_3_1.md).** Defined owner and moderation requests, errors and limits. Verified read-only picture presence, live initials, empty state and cancellation.
+- [ ] **3.2 · Add the schema and DAOs.** Migrate avatar_key, cleanup records and audit reason support. Test existing profiles, one migration head and conflicting updates.
+- [ ] **3.3 · Connect private storage.** Select a provider, isolate development credentials and implement put, get and delete. Verify anonymous reads fail and synthetic round trips succeed.
+- [ ] **3.4 · Process images safely.** Bound streaming and decoding, normalize orientation, crop, resize and strip metadata. Test valid JPEG and PNG, corrupt input, excessive dimensions and size limits.
+- [ ] **3.5 · Implement owner APIs and cleanup.** Add upload, read, replace and delete. Test two simultaneous writes, crash recovery, retry safety and failed replacement.
+- [ ] **3.6 · Build the profile editor.** Add preview, upload progress or pending state, replacement and removal. Test sign-out, account switches and unsaved text.
+- [ ] **3.7 · Add audited admin removal.** Require fresh MFA, reason and version. Verify denied access and rollback if audit logging fails.
+- [ ] **3.8 · Verify end to end.** Test two accounts, private bucket access, failed writes, cleanup and restart. Measure image size and read latency. Record whether a CDN experiment is justified.
+
 - [ ] **Pass** — Reject malformed and oversized files. B cannot read, replace or delete A's picture. Failed replacement preserves the existing picture.
 
 ## 4 · Complete admin controls

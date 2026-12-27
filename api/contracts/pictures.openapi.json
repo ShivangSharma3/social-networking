@@ -1,0 +1,346 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Social Networking · Private profile pictures",
+    "version": "1.0.0-draft",
+    "description": "Design only for checkpoints 3.5 and 3.7. No picture routes are deployed in 3.1. Use the verified Clerk subject for all /me operations. Require an active account and saved profile. Expect no-store on all responses."
+  },
+  "security": [{"Clerk": []}],
+  "paths": {
+    "/v1/me/profile/picture": {
+      "get": {
+        "summary": "Read the signed-in member’s picture",
+        "responses": {
+          "200": {"$ref": "#/components/responses/Picture"},
+          "401": {"$ref": "#/components/responses/INVALID_SESSION"},
+          "403": {"$ref": "#/components/responses/ACCESS_DENIED"},
+          "404": {"$ref": "#/components/responses/PICTURE_NOT_FOUND"},
+          "500": {"$ref": "#/components/responses/INTERNAL_ERROR"},
+          "503": {"$ref": "#/components/responses/SERVICE_UNAVAILABLE"}
+        }
+      },
+      "put": {
+        "summary": "Add or replace the signed-in member’s picture",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {"$ref": "#/components/schemas/PictureUpload"},
+              "encoding": {"file": {"contentType": "image/jpeg, image/png"}}
+            }
+          }
+        },
+        "responses": {
+          "200": {"$ref": "#/components/responses/SavedProfile"},
+          "400": {"$ref": "#/components/responses/BAD_MULTIPART"},
+          "401": {"$ref": "#/components/responses/INVALID_SESSION"},
+          "403": {"$ref": "#/components/responses/ACCESS_DENIED"},
+          "404": {"$ref": "#/components/responses/PROFILE_NOT_FOUND"},
+          "409": {"$ref": "#/components/responses/PROFILE_VERSION_CONFLICT"},
+          "413": {"$ref": "#/components/responses/PICTURE_TOO_LARGE"},
+          "415": {"$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE"},
+          "422": {"$ref": "#/components/responses/INVALID_PICTURE_REQUEST"},
+          "429": {"$ref": "#/components/responses/RATE_LIMITED"},
+          "500": {"$ref": "#/components/responses/INTERNAL_ERROR"},
+          "503": {"$ref": "#/components/responses/SERVICE_UNAVAILABLE"}
+        }
+      },
+      "delete": {
+        "summary": "Remove the signed-in member’s picture",
+        "parameters": [{"name": "version", "in": "query", "required": true, "schema": {"type": "integer", "minimum": 1, "maximum": 2147483647}}],
+        "responses": {
+          "200": {"$ref": "#/components/responses/SavedProfile"},
+          "401": {"$ref": "#/components/responses/INVALID_SESSION"},
+          "403": {"$ref": "#/components/responses/ACCESS_DENIED"},
+          "404": {"$ref": "#/components/responses/PICTURE_NOT_FOUND"},
+          "409": {"$ref": "#/components/responses/PROFILE_VERSION_CONFLICT"},
+          "422": {"$ref": "#/components/responses/INVALID_PICTURE_REQUEST"},
+          "429": {"$ref": "#/components/responses/RATE_LIMITED"},
+          "500": {"$ref": "#/components/responses/INTERNAL_ERROR"},
+          "503": {"$ref": "#/components/responses/SERVICE_UNAVAILABLE"}
+        }
+      }
+    },
+    "/v1/admin/users/{account_id}/picture/status": {
+      "parameters": [{"name": "account_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+      "get": {
+        "summary": "Read moderation status without image bytes",
+        "description": "Active administrator and recent MFA required. Audit this read.",
+        "responses": {
+          "200": {"$ref": "#/components/responses/Status"},
+          "401": {"$ref": "#/components/responses/INVALID_SESSION"},
+          "403": {"$ref": "#/components/responses/ACCESS_DENIED"},
+          "404": {"$ref": "#/components/responses/PROFILE_NOT_FOUND"},
+          "422": {"$ref": "#/components/responses/INVALID_PICTURE_REQUEST"},
+          "500": {"$ref": "#/components/responses/INTERNAL_ERROR"},
+          "503": {"$ref": "#/components/responses/SERVICE_UNAVAILABLE"}
+        }
+      }
+    },
+    "/v1/admin/users/{account_id}/picture/removal": {
+      "parameters": [{"name": "account_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+      "post": {
+        "summary": "Remove a picture with an audit reason",
+        "description": "Active administrator and recent MFA required. Commit removal and audit together.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Removal"}}}
+        },
+        "responses": {
+          "200": {"$ref": "#/components/responses/Status"},
+          "401": {"$ref": "#/components/responses/INVALID_SESSION"},
+          "403": {"$ref": "#/components/responses/ACCESS_DENIED"},
+          "404": {"$ref": "#/components/responses/PICTURE_NOT_FOUND"},
+          "409": {"$ref": "#/components/responses/PROFILE_VERSION_CONFLICT"},
+          "415": {"$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE"},
+          "422": {"$ref": "#/components/responses/INVALID_PICTURE_REQUEST"},
+          "429": {"$ref": "#/components/responses/RATE_LIMITED"},
+          "500": {"$ref": "#/components/responses/INTERNAL_ERROR"},
+          "503": {"$ref": "#/components/responses/SERVICE_UNAVAILABLE"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"Clerk": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}},
+    "headers": {"Private": {"required": true, "schema": {"type": "string", "const": "private, no-store"}}},
+    "schemas": {
+      "ProfileView": {
+        "description": "Only for the owner. Public and directory views need narrower schemas.",
+        "properties": {
+          "username": {"title": "Username", "type": "string"},
+          "display_name": {"title": "Display Name", "type": "string"},
+          "bio": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Bio"},
+          "date_of_birth": {"anyOf": [{"format": "date", "type": "string"}, {"type": "null"}], "title": "Date Of Birth"},
+          "gender": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Gender"},
+          "location": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Location"},
+          "website": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Website"},
+          "has_picture": {
+            "description": "Whether this profile has a saved picture.",
+            "readOnly": true,
+            "title": "Has Picture",
+            "type": "boolean"
+          },
+          "version": {"title": "Version", "type": "integer"},
+          "created_at": {"format": "date-time", "title": "Created At", "type": "string"},
+          "updated_at": {"format": "date-time", "title": "Updated At", "type": "string"}
+        },
+        "required": ["username", "display_name", "bio", "date_of_birth", "gender", "location", "website", "has_picture", "version", "created_at", "updated_at"],
+        "title": "ProfileView",
+        "type": "object"
+      },
+      "PictureUpload": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "One static JPEG or PNG. Up to 5,242,880 bytes and 12,000,000 decoded pixels."
+          },
+          "version": {"type": "integer", "minimum": 1, "maximum": 2147483647}
+        },
+        "required": ["file", "version"],
+        "additionalProperties": false
+      },
+      "PictureStatus": {
+        "type": "object",
+        "properties": {
+          "has_picture": {"type": "boolean"},
+          "version": {"type": "integer", "minimum": 1, "maximum": 2147483647}
+        },
+        "required": ["has_picture", "version"],
+        "additionalProperties": false
+      },
+      "Removal": {
+        "type": "object",
+        "properties": {
+          "version": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "pattern": "\\S",
+            "description": "Trim whitespace and reject blank reasons."
+          }
+        },
+        "required": ["version", "reason"],
+        "additionalProperties": false
+      },
+      "PictureError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["BAD_MULTIPART", "INVALID_SESSION", "ACCESS_DENIED", "PICTURE_NOT_FOUND", "PROFILE_VERSION_CONFLICT", "PICTURE_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE", "INVALID_PICTURE_REQUEST", "RATE_LIMITED", "INTERNAL_ERROR", "SERVICE_UNAVAILABLE", "PROFILE_NOT_FOUND"]
+              },
+              "message": {"type": "string"}
+            },
+            "required": ["code", "message"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["error"],
+        "additionalProperties": false
+      }
+    },
+    "responses": {
+      "BAD_MULTIPART": {
+        "description": "The upload form could not be parsed.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/PictureError"},
+            "example": {"error": {"code": "BAD_MULTIPART", "message": "The upload form could not be parsed."}}
+          }
+        }
+      },
+      "INVALID_SESSION": {
+        "description": "Sign in again.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/PictureError"},
+            "example": {"error": {"code": "INVALID_SESSION", "message": "Sign in again."}}
+          }
+        }
+      },
+      "ACCESS_DENIED": {
+        "description": "Access denied.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/PictureError"},
+            "example": {"error": {"code": "ACCESS_DENIED", "message": "Access denied."}}
+          }
+        }
+      },
+      "PICTURE_NOT_FOUND": {
+        "description": "PICTURE_NOT_FOUND for an absent picture, PROFILE_NOT_FOUND for a missing account or profile.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/PictureError"},
+            "example": {"error": {"code": "PICTURE_NOT_FOUND", "message": "No picture is available."}}
+          }
+        }
+      },
+      "PROFILE_VERSION_CONFLICT": {
+        "description": "Profile changed. Reload and review your edits before saving again.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/PictureError"},
+            "example": {
+              "error": {
+                "code": "PROFILE_VERSION_CONFLICT",
+                "message": "Profile changed. Reload and review your edits before saving again."
+              }
+            }
+          }
+        }
+      },
+      "PICTURE_TOO_LARGE": {
+        "description": "Choose a file up to 5 MiB and 12 million pixels.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/PictureError"},
+            "example": {
+              "error": {"code": "PICTURE_TOO_LARGE", "message": "Choose a file up to 5 MiB and 12 million pixels."}
+            }
+          }
+        }
+      },
+      "UNSUPPORTED_MEDIA_TYPE": {
+        "description": "Use the required content type. Upload a JPEG or PNG image.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/PictureError"},
+            "example": {
+              "error": {
+                "code": "UNSUPPORTED_MEDIA_TYPE",
+                "message": "Use the required content type. Upload a JPEG or PNG image."
+              }
+            }
+          }
+        }
+      },
+      "INVALID_PICTURE_REQUEST": {
+        "description": "Missing, duplicate or invalid fields, corrupt image or animation. No rejected input in the response.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/PictureError"},
+            "example": {"error": {"code": "INVALID_PICTURE_REQUEST", "message": "Check the fields and image data."}}
+          }
+        }
+      },
+      "RATE_LIMITED": {
+        "description": "Wait before trying again.",
+        "headers": {
+          "Cache-Control": {"$ref": "#/components/headers/Private"},
+          "Retry-After": {
+            "description": "Seconds before retry",
+            "required": true,
+            "schema": {"type": "integer", "minimum": 1}
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/PictureError"},
+            "example": {"error": {"code": "RATE_LIMITED", "message": "Wait before trying again."}}
+          }
+        }
+      },
+      "INTERNAL_ERROR": {
+        "description": "Unable to complete this request.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/PictureError"},
+            "example": {"error": {"code": "INTERNAL_ERROR", "message": "Unable to complete this request."}}
+          }
+        }
+      },
+      "SERVICE_UNAVAILABLE": {
+        "description": "The service is temporarily unavailable.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/PictureError"},
+            "example": {"error": {"code": "SERVICE_UNAVAILABLE", "message": "The service is temporarily unavailable."}}
+          }
+        }
+      },
+      "PROFILE_NOT_FOUND": {
+        "description": "Account or profile missing.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/PictureError"},
+            "example": {"error": {"code": "PROFILE_NOT_FOUND", "message": "Profile not found."}}
+          }
+        }
+      },
+      "SavedProfile": {
+        "description": "Updated owner profile with a new version.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProfileView"}}}
+      },
+      "Status": {
+        "description": "Only picture presence and the current profile version.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PictureStatus"}}}
+      },
+      "Picture": {
+        "description": "Single 512 by 512 pixel WebP image without original metadata.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/Private"}},
+        "content": {"image/webp": {"schema": {"type": "string", "format": "binary"}}}
+      }
+    }
+  }
+}

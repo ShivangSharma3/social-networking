@@ -11,6 +11,7 @@ export type Draft = Record<Field, string>;
 export type Profile = {
   username: string;
   display_name: string;
+  readonly has_picture: boolean;
   version: number;
 } & Record<Exclude<Field, "username" | "display_name">, string | null>;
 export const labels: Record<Field, string> = {

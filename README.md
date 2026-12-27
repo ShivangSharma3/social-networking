@@ -4,6 +4,12 @@ A social networking project for learning system design. Members sign in with Cle
 
 The Next.js frontend lives in `web/`. The FastAPI backend, PostgreSQL models and Alembic migrations live in `api/`.
 
+## Checkpoint 3 · Profile pictures
+
+[3.1 · Picture contract and live placeholder](CHECKPOINT_3_1.md)
+
+[Private profile pictures, object storage and CDN delivery](CHECKPOINT_3.md)
+
 ## Checkpoint 2.7
 
 [System design and roadmap](SYSTEM_DESIGN.md)
