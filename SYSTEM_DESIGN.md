@@ -6,7 +6,7 @@ Work in order. Each checkpoint includes the member experience, admin work and a 
 
 ## Proposed structure
 
-- `apps/web` — Next.js with TypeScript on Vercel. Keep the staff frontend in its own repository and deployment.
+- `apps/web` — Next.js with TypeScript on Vercel. Use Clerk components and separate member and admin routes in one frontend.
 - `apps/api` — FastAPI on Render. Start with one deployable API split into identity, profiles, administration and audit modules.
 - `apps/api/migrations/versions` — reviewed Alembic revisions for PostgreSQL. Keep migrations in version control.
 - `tests/e2e` and `docs/decisions` — browser journeys and short records of design choices.
@@ -15,7 +15,7 @@ Browser → Clerk for login. Browser → Render API with a Clerk session JWT as 
 
 ## 1 · Prove identity and isolation locally
 
-The member frontend serves / and /me. The staff site uses a separate origin.
+**Design only three screens.** At / show a short welcome and Clerk sign-in or registration. At /me show a private account card, an internal account ID during development and sign-out. At /admin show the authenticated administrator and a restricted access indicator. Include loading, expired-session, denied and retry states. Clear private content immediately when the active account changes.
 
 - [x] Set up web, API, local PostgreSQL, environment examples, linting and automated tests. Provide GET /healthz without internal details.
 - [x] Create the first migration. Accounts have a UUID primary key, unique required Clerk subject, status and creation time. Admin grants reference account IDs. Provision the first grant through an operator-only command using the service and DAO. No public grant endpoint.
@@ -55,8 +55,18 @@ The member frontend serves / and /me. The staff site uses a separate origin.
 
 ## 4 · Complete admin controls
 
-- [ ] Add account detail, suspend and restore with confirmation and mandatory reason. Check active status on every protected operation even with an unexpired JWT. Prevent accidental lockout of the last administrator.
-- [ ] Write changes and audit events in one transaction. Record actor, target, action, outcome, time, reason and request ID. Restrict audit access and prevent runtime edits to audit history. Exclude sensitive payloads from logs.
+[Architecture, proposed role matrix and acceptance tests](CHECKPOINT_4.md)
+
+- [ ] 4.1 · Define permissions, target rules and API contracts.
+- [ ] 4.2 · Migrate roles, access versions and protected audit storage.
+- [ ] 4.3 · Enforce active status, fresh MFA and permissions consistently.
+- [ ] 4.4 · Add request IDs and transactional audit outcomes.
+- [ ] 4.5 · Implement account suspension and restoration.
+- [ ] 4.6 · Manage staff assignments and protect the last active owner.
+- [ ] 4.7 · Build restricted audit history and cursor pagination.
+- [ ] 4.8 · Implement admin controls and member suspension screens.
+- [ ] 4.9 · Verify concurrency, rollback, migration, access isolation and query plans.
+
 - [ ] **Pass** — A suspended member loses access on the next request. Restoring access preserves their data. A failed audit write rolls back the change. A member cannot access any admin API.
 
 ## 5 · Harden and deploy
