@@ -1,4 +1,4 @@
-"""Install the 4.5 API privileges on a dedicated, pre-created PostgreSQL login."""
+"""Install the 4.6 API privileges on a dedicated, pre-created PostgreSQL login."""
 
 import argparse
 
@@ -42,6 +42,7 @@ def configure(conn, role: str):
     for privileges in (
         "USAGE ON SCHEMA public",
         "EXECUTE ON FUNCTION public.lock_active_policy()",
+        "EXECUTE ON FUNCTION public.change_staff_role(uuid,uuid,integer,text,boolean,text,uuid)",
         "EXECUTE ON FUNCTION public.change_account_status(uuid,uuid,integer,boolean,text,uuid)",
         "SELECT, INSERT (id,subject), UPDATE (access_version) ON public.accounts",
         "SELECT, INSERT, UPDATE ON public.profiles",
