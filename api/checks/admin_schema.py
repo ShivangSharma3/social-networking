@@ -44,7 +44,7 @@ def rehearsal(url, login):
     a, b, event = uuid4(), uuid4(), uuid4()
     with psycopg.connect(url.replace("+psycopg", ""), autocommit=True) as db:
         db.execute(
-            "INSERT INTO accounts(id,subject,status) VALUES (%s,'old-a','active'),(%s,'old-b','unknown')",
+            "INSERT INTO accounts(id,subject,status) VALUES (%s,'old-a','active'),(%s,'moderator','unknown')",
             (a, b),
         )
         db.execute("INSERT INTO admin_grants VALUES (%s),(%s)", (a, b))
@@ -94,6 +94,35 @@ def rehearsal(url, login):
             "SELECT count(*),count(distinct request_id) FROM admin_events WHERE action='role.grant'"
         ).fetchone() == (2, 1)
         migrate("downgrade", PREVIOUS, blocked="Preserve access decisions")
+        args = [
+            "--owner",
+            str(a),
+            "--moderator",
+            str(b),
+            "--reason",
+            "Reviewed activation",
+            "--apply",
+            "--activate",
+        ]
+        db.execute("DELETE FROM admin_grants WHERE account_id=%s", (b,))
+        command(env, "app.role_cli", *args, blocked="Review every existing grant")
+        db.execute("INSERT INTO admin_grants VALUES (%s)", (b,))
+        command(env, "app.role_cli", *args)
+        command(env, "app.role_cli", *args, blocked="Bootstrap is closed")
+        command(
+            env,
+            "app.operator_cli",
+            "grant",
+            "old-a",
+            blocked="Legacy grant changes are disabled",
+        )
+        migrate("downgrade", "ca15a004d067", blocked="Cannot return to legacy grants")
+        try:
+            db.execute("DELETE FROM admin_grants WHERE account_id=%s", (a,))
+        except psycopg.errors.InsufficientPrivilege:
+            pass
+        else:
+            raise AssertionError("Legacy grants were mutable")
         print("Concurrent first-owner requests staged once. Unsafe downgrade refused.")
     command(env, "app.runtime_privileges", login)
     runtime = make_url(url).set(username=login)
@@ -106,6 +135,7 @@ def rehearsal(url, login):
             "TRUNCATE admin_events",
             "UPDATE admin_events SET event='changed'",
             "ALTER TABLE admin_events DISABLE TRIGGER USER",
+            "SELECT * FROM admin_grants",
             "DELETE FROM admin_grants",
             "DELETE FROM account_roles",
             "UPDATE accounts SET status='active'",
@@ -123,6 +153,7 @@ def rehearsal(url, login):
             DATABASE_URL=str(runtime),
             CLERK_ISSUER=iss,
             WEB_ORIGIN=origin,
+            ADMIN_ORIGIN=origin,
             CLERK_AUDIENCE="",
             PICTURE_STORAGE="local",
             PICTURE_ROOT=tmp,
@@ -142,7 +173,7 @@ def rehearsal(url, login):
                 json={"username": "alice", "display_name": "Alice"},
             ).raise_for_status()
             upload(client, member, 1, sample(False)).raise_for_status()
-            command(env, "app.operator_cli", "grant", "moderator")
+            assert client.get("/v1/admin/me", headers=mod).json()["status"] == "active"
             client.get("/v1/admin/users", headers=mod).raise_for_status()
             client.post(
                 f"/v1/admin/users/{uid}/picture/removal",
@@ -150,7 +181,11 @@ def rehearsal(url, login):
                 json={"version": 2, "reason": "Test 42"},
             ).raise_for_status()
             worker(live, "deleted")
-            command(env, "app.operator_cli", "revoke", "moderator")
+            with psycopg.connect(url.replace("+psycopg", "")) as operator:
+                operator.execute("DELETE FROM account_roles WHERE account_id=%s", (b,))
+                assert operator.execute(
+                    "SELECT count(*) FROM admin_grants WHERE account_id=%s", (b,)
+                ).fetchone() == (1,)
             assert client.get("/v1/admin/users", headers=mod).status_code == 403
         assert not list((Path(tmp) / "avatars").iterdir())
     print("Restricted login passed API, worker and denied privilege checks.")

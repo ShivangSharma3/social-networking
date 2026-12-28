@@ -6,8 +6,7 @@ import jwt
 import pytest
 
 from app.dependencies import auth
-from app.services import admin_service
-from tests.api_helpers import client, headers
+from tests.api_helpers import client, headers, staff
 
 
 def test_isolation():
@@ -33,13 +32,13 @@ def test_permissions():
         return client.get("/v1/admin/me", headers=auth).status_code
 
     assert admin(h) == 403
-    admin_service.change_admin(sub, True)
+    staff(sub, True)
     try:
         assert admin(h) == 200
         assert admin(headers(sub, fva=[1, -1])) == 403
         assert admin(headers(sub, fva=[1, 16])) == 403
     finally:
-        admin_service.change_admin(sub, False)
+        staff(sub, False)
     assert admin(h) == 403
 
 
@@ -103,7 +102,7 @@ def test_grant_rolls_back_on_audit_failure(monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(admin_dao, "record", fail)
         with pytest.raises(RuntimeError, match="audit unavailable"):
-            admin_service.change_admin(sub, True)
+            staff(sub, True)
     assert client.get("/v1/admin/me", headers=h).status_code == 403
 
 
@@ -130,7 +129,7 @@ def test_separate_staff_origin(monkeypatch):
     uid = client.put("/v1/me", headers=member).json()["id"]
     assert client.get("/v1/me", headers=portal).status_code == 401
     assert client.get("/v1/admin/users", headers=portal).status_code == 403
-    admin_service.change_admin(sub, True)
+    staff(sub, True)
     try:
         for route in (
             "me",
@@ -158,4 +157,4 @@ def test_separate_staff_origin(monkeypatch):
         )
         assert client.get("/v1/admin/users", headers=portal).status_code == 401
     finally:
-        admin_service.change_admin(sub, False)
+        staff(sub, False)

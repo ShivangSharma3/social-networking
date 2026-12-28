@@ -17,8 +17,14 @@ from app.services.role_bootstrap import ReviewRequired, prepare
 @pytest.fixture
 def db():
     with Session() as db:
-        assert access.lock_guard(db).bootstrap_request_id is None
-        assert not access.assignments(db)
+        access.lock_guard(db)
+        # Reset only inside this rollback-only transaction, regardless of test order.
+        db.execute(
+            guard.update().values(
+                activation_id=None, bootstrap_request_id=None, legacy_count=None
+            )
+        )
+        db.execute(roles.delete())
         db.execute(grants.delete())
         yield db
 
@@ -26,7 +32,7 @@ def db():
 def member(db, legacy=False):
     uid = account_dao.provision(db, uuid4().hex).id
     if legacy:
-        admin_dao.set_admin(db, uid, True)
+        db.execute(grants.insert().values(account_id=uid))
     return uid
 
 
@@ -40,7 +46,7 @@ def test_fresh_requires_explicit_choice(db):
         prepare(db, uid, fresh=True, reason=" ", apply=True)
     prepare(db, uid, fresh=True, reason="test", apply=True)
     assert access.active_owners(db) == 1 and not access.legacy_ids(db)
-    assert not admin_dao.is_admin(db, uid)
+    assert not access.active(db)
     with pytest.raises(ReviewRequired):
         prepare(db, member(db), fresh=True, reason="test", apply=True)
 
@@ -68,7 +74,7 @@ def test_review_is_exact_and_repeatable(db):
     )
     with pytest.raises(ReviewRequired):
         prepare(db, b, moderators=[a], reason="different plan", apply=True)
-    admin_dao.set_admin(db, b, False)
+    db.execute(grants.delete().where(grants.c.account_id == b))
     with pytest.raises(ReviewRequired):
         prepare(db, a, reason="drift", apply=True)
 
@@ -139,3 +145,37 @@ def test_role_keys_and_access_versions(db):
 def test_history_trigger(db, sql):
     with pytest.raises(sa.exc.ProgrammingError, match="append-only"), db.begin_nested():
         db.execute(sa.text(sql))
+
+
+def test_staging_alone_and_failed_activation_never_authorize(db, monkeypatch):
+    import time
+
+    from app.core.exceptions import AccessDenied
+    from app.policies.admin import Permission
+    from app.services.authorization import authorize
+
+    uid = member(db, True)
+    claims = {
+        "sub": db.scalar(sa.select(accounts.c.subject).where(accounts.c.id == uid)),
+        "iat": int(time.time()),
+        "fva": [0, 0],
+    }
+    for staged in (False, True):
+        if staged:
+            prepare(db, uid, reason="stage", apply=True)
+        with pytest.raises(AccessDenied):
+            authorize(db, claims, Permission.ADMIN_READ)
+
+    def fail(*args):
+        raise RuntimeError("Audit unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(admin_dao, "record_activation", fail)
+        with pytest.raises(RuntimeError, match="Audit unavailable"), db.begin_nested():
+            prepare(db, uid, reason="activate", apply=True, activate=True)
+    assert not access.active(db)
+    prepare(db, uid, reason="activate", apply=True, activate=True)
+    assert authorize(db, claims, Permission.ADMIN_READ).actor.account.id == uid
+    access.revoke(db, uid, Role.OWNER)
+    with pytest.raises(AccessDenied):
+        authorize(db, claims, Permission.ADMIN_READ)

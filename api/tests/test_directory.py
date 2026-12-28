@@ -7,8 +7,7 @@ import sqlalchemy as sa
 from app.dao import admin_dao
 from app.db.database import Session
 from app.models import accounts, audit, profiles
-from app.services import admin_service
-from tests.api_helpers import client, headers
+from tests.api_helpers import client, headers, staff
 
 URL = "/v1/admin/users"
 
@@ -41,9 +40,9 @@ def add(name=None, stamp=None, status="active"):
 @pytest.fixture
 def admin():
     uid = add()
-    admin_service.change_admin(uid.hex, True)
+    staff(uid.hex, True)
     yield uid
-    admin_service.change_admin(uid.hex, False)
+    staff(uid.hex, False)
 
 
 def events(uid):
@@ -112,7 +111,9 @@ def test_search_projection_and_detail(admin):
         admin, q=row["username"].upper(), status="suspended", profile="complete"
     )["items"] == [row]
     assert not get(admin, q=term + "_%", status="active")["items"]
-    assert client.get(URL + "/" + str(uid), headers=headers(admin.hex)).json() == row
+    detail = client.get(URL + "/" + str(uid), headers=headers(admin.hex)).json()
+    assert set(detail.pop("allowed_actions")) == {"pictures.status", "pictures.remove"}
+    assert detail == {**row, "access_version": 1}
     unknown = uuid4()
     assert (
         client.get(URL + "/" + str(unknown), headers=headers(admin.hex)).status_code
@@ -133,7 +134,7 @@ def test_protected(admin, suffix):
     ):
         assert client.get(URL + suffix, headers=h).status_code == 403
     assert any(e.endswith(".denied") for e, _ in events(member))
-    admin_service.change_admin(admin.hex, False)
+    staff(admin.hex, False)
     assert client.get(URL + suffix, headers=headers(admin.hex)).status_code == 403
 
 
