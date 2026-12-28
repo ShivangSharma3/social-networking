@@ -175,18 +175,28 @@ def rehearsal(url, login):
             upload(client, member, 1, sample(False)).raise_for_status()
             assert client.get("/v1/admin/me", headers=mod).json()["status"] == "active"
             client.get("/v1/admin/users", headers=mod).raise_for_status()
-            client.post(
+            removed = client.post(
                 f"/v1/admin/users/{uid}/picture/removal",
                 headers=mod,
                 json={"version": 2, "reason": "Test 42"},
             ).raise_for_status()
             worker(live, "deleted")
             with psycopg.connect(url.replace("+psycopg", "")) as operator:
+                assert operator.execute(
+                    "SELECT actor_account_id, target_id::text, action, outcome FROM admin_events WHERE request_id=%s",
+                    (removed.headers["X-Request-ID"],),
+                ).fetchall() == [(b, uid, "picture.remove", "allowed")]
                 operator.execute("DELETE FROM account_roles WHERE account_id=%s", (b,))
                 assert operator.execute(
                     "SELECT count(*) FROM admin_grants WHERE account_id=%s", (b,)
                 ).fetchone() == (1,)
-            assert client.get("/v1/admin/users", headers=mod).status_code == 403
+            denied = client.get("/v1/admin/users", headers=mod)
+            assert denied.status_code == 403
+            with psycopg.connect(url.replace("+psycopg", "")) as operator:
+                assert operator.execute(
+                    "SELECT actor_account_id, action, outcome FROM admin_events WHERE request_id=%s",
+                    (denied.headers["X-Request-ID"],),
+                ).fetchall() == [(b, "directory.list", "denied")]
         assert not list((Path(tmp) / "avatars").iterdir())
     print("Restricted login passed API, worker and denied privilege checks.")
 

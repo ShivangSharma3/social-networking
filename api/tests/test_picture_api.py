@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from io import BytesIO
 from threading import Barrier
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 import sqlalchemy as sa
@@ -297,7 +297,8 @@ def moderation_events(uid):
         ).all()
 
 
-def test_moderation_lifecycle(store, moderator):
+def test_moderation_lifecycle(store, moderator, caplog):
+    caplog.set_level("INFO", logger="uvicorn.error.requests")
     member_token, uid = member()
     token = headers(moderator, fva=[4, 15])
     url = f"/v1/admin/users/{uid}/picture/"
@@ -324,6 +325,21 @@ def test_moderation_lifecycle(store, moderator):
     with ThreadPoolExecutor(2) as pool:
         responses = list(pool.map(lambda _: post(), range(2)))
     assert sorted(r.status_code for r in responses) == [200, 409]
+    assert len({r.headers["X-Request-ID"] for r in responses}) == 2
+    with Session() as db:
+        for r in responses:
+            key = r.headers["X-Request-ID"]
+            row = db.execute(
+                sa.select(audit).where(audit.c.request_id == UUID(key))
+            ).one()
+            assert row.action == "picture.remove"
+            assert row.outcome == ("allowed" if r.status_code == 200 else "conflict")
+            assert row.reason == (
+                "Member request #23" if r.status_code == 200 else None
+            )
+            assert row.target_id == UUID(str(uid))
+            assert key in caplog.text
+    assert "Member request #23" not in caplog.text
     assert next(r for r in responses if r.status_code == 200).json() == {
         "version": 4,
         "has_picture": False,
