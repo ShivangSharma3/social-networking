@@ -3,27 +3,24 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.exceptions import AppError
-from app.core.handlers import handle_app_error, handle_validation_error
+from app.core.handlers import handle_app_error, handle_validation_error, safe_failures
+from app.core.request_context import REQUEST_HEADER, trace_request
 from app.dependencies.auth import settings
 from app.routes.v1 import accounts, admin, pictures, profiles
 
 app = FastAPI()
 app.add_exception_handler(AppError, handle_app_error)
 app.add_exception_handler(RequestValidationError, handle_validation_error)
+# Outer trace covers preflight, then CORS wraps even sanitized failures.
+app.middleware("http")(safe_failures)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o for o in (settings.origin, settings.admin_origin) if o],
     allow_methods=["GET", "PUT", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization"],
-    expose_headers=["Retry-After"],
+    expose_headers=["Retry-After", REQUEST_HEADER],
 )
-
-
-@app.middleware("http")
-async def private(request, call_next):
-    response = await call_next(request)
-    response.headers["Cache-Control"] = "private, no-store"
-    return response
+app.middleware("http")(trace_request)
 
 
 @app.get("/healthz")

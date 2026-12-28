@@ -16,12 +16,20 @@ def record(
     target_id: uuid.UUID | None = None,
     *,
     reason: str | None = None,
+    actor_account_id: uuid.UUID | None = None,
+    request_id: uuid.UUID | None = None,
+    action: str | None = None,
+    outcome: str | None = None,
 ) -> None:
     db.execute(
         audit.insert().values(
             id=uuid.uuid4(),
             subject=subject,
             event=event,
+            actor_account_id=actor_account_id,
+            request_id=request_id,
+            action=action,
+            outcome=outcome,
             target_id=target_id,
             reason=reason.strip() if reason is not None else None,
         )

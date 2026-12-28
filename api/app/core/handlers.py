@@ -1,6 +1,7 @@
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.exceptions import (
     AccessDenied,
@@ -89,3 +90,14 @@ async def handle_validation_error(
             ]
         },
     )
+
+
+async def safe_failures(request: Request, call_next):
+    """Catch failures inside CORS so staff can read the support ID on errors."""
+    try:
+        return await call_next(request)
+    except SQLAlchemyError:
+        return JSONResponse({"detail": "Service temporarily unavailable"}, 503)
+    except Exception:
+        # No exception text, query strings, SQL or credentials in public errors.
+        return JSONResponse({"detail": "Internal server error"}, 500)

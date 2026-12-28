@@ -155,13 +155,15 @@ def test_invalid(admin, params):
 
 
 def test_fail_closed(monkeypatch, admin):
-    def fail(*args):
+    def fail(*args, **kwargs):
         raise RuntimeError("logging unavailable")
 
     with monkeypatch.context() as patch:
         patch.setattr(admin_dao, "record", fail)
-        with pytest.raises(RuntimeError, match="logging unavailable"):
-            get(admin)
+        response = client.get(URL, headers=headers(admin.hex))
+        assert response.status_code == 500
+        assert response.json() == {"detail": "Internal server error"}
+        assert response.headers["X-Request-ID"]
 
 
 def test_suspended_admin(admin):

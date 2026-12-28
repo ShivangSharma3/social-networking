@@ -3,12 +3,11 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from app.core.exceptions import AccessDenied, AccountMissing, InvalidCursor
-from app.dao import admin_dao, directory_dao
-from app.db.database import Session
+from app.dao import directory_dao
 from app.policies.admin import Permission, Role, require
 from app.schemas.admin_controls import AccountDetail, OwnerAccountDetail
 from app.schemas.directory import DirectoryPage, DirectoryStats, DirectoryUser, Filters
-from app.services.authorization import authorize
+from app.services.audited import Action, audited
 
 
 def encode_cursor(created_at: datetime, uid: UUID) -> str:
@@ -30,26 +29,6 @@ def decode_cursor(value: str):
         raise InvalidCursor() from None
 
 
-def _read(user, action, operation, target=None):
-    """Audit before returning data. Denied or missing reads also commit an event."""
-    subject = user["sub"]
-    failure = None
-    with Session.begin() as db:
-        try:
-            decision = authorize(db, user, Permission.USERS_READ, account_id=target)
-            result = operation(db, decision)
-            outcome = "allowed"
-        except AccessDenied as exc:
-            failure, outcome = exc, "denied"
-        except (AccountMissing, InvalidCursor) as exc:
-            failure = exc
-            outcome = "missing" if isinstance(exc, AccountMissing) else "invalid"
-        admin_dao.record(db, subject, f"directory.{action}.{outcome}", target)
-    if failure:
-        raise failure
-    return result
-
-
 def list_users(user: dict, filters: Filters) -> DirectoryPage:
     def read(db, decision):
         after = decode_cursor(filters.cursor) if filters.cursor else None
@@ -64,7 +43,7 @@ def list_users(user: dict, filters: Filters) -> DirectoryPage:
             else None,
         )
 
-    return _read(user, "search" if filters.q else "list", read)
+    return audited(user, Action.SEARCH if filters.q else Action.LIST, read)
 
 
 def get_user(user: dict, account_id: UUID) -> OwnerAccountDetail | AccountDetail:
@@ -88,12 +67,12 @@ def get_user(user: dict, account_id: UUID) -> OwnerAccountDetail | AccountDetail
             return OwnerAccountDetail(**fields, roles=decision.target.roles)
         return AccountDetail(**fields)
 
-    return _read(user, "detail", read, account_id)
+    return audited(user, Action.DETAIL, read, target=account_id)
 
 
 def stats(user: dict) -> DirectoryStats:
-    return _read(
+    return audited(
         user,
-        "stats",
+        Action.STATS,
         lambda db, _: DirectoryStats.model_validate(directory_dao.stats(db)),
     )
