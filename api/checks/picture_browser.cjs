@@ -116,6 +116,17 @@ async function main() {
         await page.getByText("Assigned roles are now " + roles + ".").waitFor();
       }
       console.log("Owner granted and revoked Auditor through the staff portal");
+      await button("Audit history").click();
+      await page.getByLabel("Action", {exact:true}).fill("role.revoke");
+      await button("Apply filters").click();
+      await page.getByRole("button",{name:/Inspect role.revoke/}).first().click();
+      await page.getByText("Case 46",{exact:true}).waitFor();
+      await button("Close detail").click();
+      await page.getByLabel("Action",{exact:true}).fill("audit.detail");
+      await button("Apply filters").click();
+      await page.getByRole("button",{name:/Inspect audit.detail/}).first().waitFor();
+      await button("User directory").click();
+      console.log("Chrome verified filtered event detail and audit of the read");
       const changeStatus = async (label, outcome) => {
         await login("moderator");
         await button("View alice").click();

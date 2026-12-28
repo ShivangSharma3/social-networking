@@ -132,6 +132,8 @@ def rehearsal(url, login):
     ) as db:
         for statement in (
             "SELECT * FROM admin_events",
+            "DELETE FROM audit_history",
+            "UPDATE audit_history SET action='changed'",
             "DELETE FROM admin_events",
             "TRUNCATE admin_events",
             "UPDATE admin_events SET event='changed'",
@@ -237,6 +239,26 @@ def rehearsal(url, login):
                     (removed.headers["X-Request-ID"],),
                 ).fetchall() == [(b, uid, "picture.remove", "allowed")]
                 owner = {"Authorization": "Bearer " + tokens["bob"]}
+                assert client.get("/v1/admin/audit", headers=mod).status_code == 403
+                listed = (
+                    client.get(
+                        "/v1/admin/audit",
+                        params={"request_id": commands[0][0]},
+                        headers=owner,
+                    )
+                    .raise_for_status()
+                    .json()["items"]
+                )
+                assert len(listed) == 1 and "reason" not in listed[0]
+                opened = client.get(
+                    "/v1/admin/audit/" + listed[0]["id"], headers=owner
+                ).raise_for_status()
+                assert opened.json()["reason"] == "Case 45"
+                assert operator.execute(
+                    "SELECT read_event_id::text FROM admin_events WHERE request_id=%s",
+                    (opened.headers["X-Request-ID"],),
+                ).fetchall() == [(listed[0]["id"],)]
+                print("Restricted history reads and event reference verified.")
 
                 def role_change(token, target, version, role="owner", action="revoke"):
                     return client.post(
@@ -282,6 +304,7 @@ def rehearsal(url, login):
                 )
             print("Concurrent revocations left exactly one active Owner.")
         assert not list((Path(tmp) / "avatars").iterdir())
+    migrate("downgrade", "b946de180af2", blocked="Preserve audit read references")
     print("Restricted login passed API, worker and denied privilege checks.")
 
 
