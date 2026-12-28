@@ -1,6 +1,6 @@
 # Checkpoint 4 · Complete admin controls
 
-**4.1–4.3 implemented.** [Policy, tests and contracts](CHECKPOINT_4_1.md) are available. The current application has a read-only directory, account details, MFA-protected staff roles and audited picture removal. Checkpoint 4 adds suspension, restoration, delegated authority and searchable history. The API draft is separate from the live routes. [The storage schema](CHECKPOINT_4_2.md) is ready. [Central authorization](CHECKPOINT_4_3.md) is active locally. The live Owner directory and totals checks passed in the separate staff portal.
+**4.1–4.4 implemented.** [Policy, tests and contracts](CHECKPOINT_4_1.md) are available. The current application has a read-only directory, account details, MFA-protected staff roles and audited picture removal. Checkpoint 4 adds suspension, restoration, delegated authority and searchable history. The API draft is separate from the live routes. [The storage schema](CHECKPOINT_4_2.md) is ready. [Central authorization](CHECKPOINT_4_3.md) is active locally. The live Owner directory and totals checks passed in the separate staff portal.
 
 ## 1 · Follow a decision through the system
 
@@ -117,11 +117,11 @@ Use separate migration and runtime database roles. Allow only needed INSERT and 
 | 4.1 ✓ | Inventory existing routes, define permissions, target rules, error and response contracts, and write policy tests. | Every protected route has an explicit policy. Unknown actions, self-actions and moderator actions on staff fail. |
 | 4.2 ✓ | Add Alembic revisions, models, DAOs, role mapping, first-owner bootstrap and database privileges. | Empty and populated upgrades preserve events and access. Invalid cutover fails safely. Runtime audit edits fail. |
 | 4.3 ✓ | Centralize active-account, MFA and permission enforcement on existing routes. Switch to reviewed roles and disable legacy grants. Close the profile-write race. | Previously issued JWTs cannot bypass a suspension or role revocation. Provisioning preserves suspension. |
-| 4.4 | Add request IDs and a shared transaction pattern for new and existing admin actions. | Simulated audit failure rolls back writes. Denials remain recorded. Secrets never enter event data. |
+| 4.4 ✓ | Add request IDs and a shared transaction pattern for new and existing admin actions. | Simulated audit failure rolls back writes. Denials remain recorded. Secrets never enter event data. |
 | 4.5 | Build suspend and restore APIs with reasons, guard locking and version checks. | Access changes on the next request. Restoration preserves profile and picture. Concurrent stale decisions fail. |
 | 4.6 | Add owner-only grant and revoke APIs and verify legacy authorization paths stay disabled. | Simultaneous owner changes cannot leave zero active owners. Revocation takes effect on the next request. |
 | 4.7 | Implement filtered audit list, event detail, cursor pagination and audited reads. | Authorized reviewers can follow a case across pages. Members and moderators cannot read history. |
 | 4.8 | Extend the admin UI and member suspension state. | Browser tests cover confirmation, reason validation, stale versions, MFA expiry, role changes and clearing restricted data. |
 | 4.9 | Run integration, concurrency, migration, recovery and query-plan tests. | Demonstrate the full lifecycle with two owners, a moderator, auditor and member. Record local evidence and hosted checks still required. |
 
-Continue with 4.4 and consistent audit outcomes. Keep shared rate limits and hosted release hardening in checkpoint 5.
+See [request IDs and transactional audit logging](CHECKPOINT_4_4.md). Continue with 4.5 for suspension and restoration. Keep shared rate limits and hosted release hardening in checkpoint 5.
