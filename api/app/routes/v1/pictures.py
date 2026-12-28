@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import re
+from collections.abc import Callable
 from typing import Annotated
 from uuid import UUID
 
@@ -34,7 +35,7 @@ from app.core.exceptions import (
     UnsupportedPicture,
 )
 from app.dependencies.auth import CurrentUser, StaffIdentity
-from app.dependencies.pictures import limit_write, picture_store
+from app.dependencies.pictures import limit_write, store_factory
 from app.schemas.moderation import PictureStatus, Removal
 from app.schemas.profile import ProfileView
 from app.services import moderation, picture_service
@@ -135,7 +136,7 @@ router = APIRouter(
     responses=failures(401, 403, 404, 500, 503),
 )
 PATH = "/me/profile/picture"
-Store = Annotated[PictureStore, Depends(picture_store)]
+StoreFactory = Annotated[Callable[[], PictureStore], Depends(store_factory)]
 VERSION = {"type": "integer", "minimum": 1, "maximum": 2147483647}
 UPLOAD = {
     "requestBody": {
@@ -216,7 +217,9 @@ async def multipart(request: Request):
 @router.put(
     PATH, openapi_extra=UPLOAD, responses=failures(400, 409, 413, 415, 422, 429)
 )
-async def upload(request: Request, user: CurrentUser, store: Store) -> ProfileView:
+async def upload(
+    request: Request, user: CurrentUser, get_store: StoreFactory
+) -> ProfileView:
     subject = user["sub"]
     limit_write(subject)
     if request.query_params:
@@ -235,7 +238,7 @@ async def upload(request: Request, user: CurrentUser, store: Store) -> ProfileVi
             version(form["version"]),
             file.file,
             file.content_type,
-            store,
+            await run_in_threadpool(get_store),
         )
     finally:
         await form.close()
@@ -252,8 +255,8 @@ async def upload(request: Request, user: CurrentUser, store: Store) -> ProfileVi
         }
     },
 )
-def picture(user: CurrentUser, store: Store) -> Response:
-    data = picture_service.read(user["sub"], store)
+def picture(user: CurrentUser, get_store: StoreFactory) -> Response:
+    data = picture_service.read(user["sub"], get_store)
     return Response(
         data, media_type="image/webp", headers={"X-Content-Type-Options": "nosniff"}
     )

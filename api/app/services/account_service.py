@@ -17,8 +17,9 @@ def provision_account(subject: str) -> AccountView:
         return _active_account(account_dao.provision(db, subject))
 
 
-def require_active_account(db, subject: str, *, lock=False) -> AccountView:
-    return _active_account(account_dao.find_by_subject(db, subject, lock=lock))
+def require_active_account(db, subject: str) -> AccountView:
+    """Keep the account stable through the caller's protected transaction."""
+    return _active_account(account_dao.find_by_subject(db, subject, lock=True))
 
 
 def get_account(subject: str) -> AccountView:
