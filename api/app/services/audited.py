@@ -17,7 +17,7 @@ from app.core.exceptions import (
 from app.core.request_context import request_id
 from app.dao import account_dao, admin_dao
 from app.db.database import Session
-from app.policies.admin import Permission
+from app.policies.admin import AccessConflict, Permission
 from app.services.authorization import Decision, authorize
 
 
@@ -29,9 +29,13 @@ class Action(StrEnum):
     STATS = "directory.stats"
     STATUS = "picture.status"
     REMOVE = "picture.remove"
+    SUSPEND = "account.suspend"
+    RESTORE = "account.restore"
 
 
 REQUIRED = {
+    Action.SUSPEND: Permission.SUSPEND,
+    Action.RESTORE: Permission.RESTORE,
     Action.ME: Permission.ADMIN_READ,
     Action.LIST: Permission.USERS_READ,
     Action.SEARCH: Permission.USERS_READ,
@@ -41,6 +45,7 @@ REQUIRED = {
     Action.REMOVE: Permission.PICTURE_REMOVE,
 }
 REFUSALS = {
+    AccessConflict: "conflict",
     AccessDenied: "denied",
     AccountMissing: "missing",
     ProfileMissing: "missing",
@@ -75,19 +80,22 @@ def audited[T](
             actor = account_dao.find_by_subject(db, subject)
             actor_id = actor.id if actor else None
 
-        # Preserve event strings consumed by earlier reports and DB constraints.
-        event = outcome if action == Action.ME else f"{action}.{outcome}"
-        admin_dao.record(
-            db,
-            subject,
-            event,
-            target,
-            request_id=uid,
-            actor_account_id=actor_id,
-            action=action.value,
-            outcome=outcome,
-            reason=reason if action == Action.REMOVE and failure is None else None,
-        )
+        # Successful status commands insert their event in the restricted SQL
+        # function. All refusals and other operations use the ordinary audit DAO.
+        if failure is not None or action not in (Action.SUSPEND, Action.RESTORE):
+            # Preserve event strings consumed by earlier reports and DB constraints.
+            event = outcome if action == Action.ME else f"{action}.{outcome}"
+            admin_dao.record(
+                db,
+                subject,
+                event,
+                target,
+                request_id=uid,
+                actor_account_id=actor_id,
+                action=action.value,
+                outcome=outcome,
+                reason=reason if action == Action.REMOVE and failure is None else None,
+            )
     if failure is not None:
         raise failure
     return result

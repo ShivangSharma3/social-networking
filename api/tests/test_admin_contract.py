@@ -66,6 +66,8 @@ def test_contract_is_current_and_resolves():
                 assert {"409", "422"} <= op["responses"].keys()
                 assert op["requestBody"]["required"]
     assert seen == set(PLANNED) | {
+        ("POST", "/v1/admin/users/{account_id}/suspend"),
+        ("POST", "/v1/admin/users/{account_id}/restore"),
         ("GET", "/v1/admin/me"),
         ("GET", "/v1/admin/users/{account_id}"),
     }

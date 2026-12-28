@@ -1,4 +1,4 @@
-"""Generate a design-only OpenAPI document without registering routes or opening a DB."""
+"""Generate a staged OpenAPI document without registering routes or opening a DB."""
 
 import json
 from pathlib import Path
@@ -91,8 +91,8 @@ def document():
     doc = {
         "openapi": "3.1.0",
         "info": {
-            "title": "Admin controls · design only",
-            "version": "4.1-draft",
+            "title": "Admin controls · live and planned operations",
+            "version": "4.5",
             "description": "New and changed operations only. Every operation requires active staff, recent MFA and server-side permission checks. Mutations require a trimmed reason and current account access version. Never change your own status or roles. Moderators can act only on members.",
         },
         "security": [{"HTTPBearer": []}],
@@ -148,7 +148,9 @@ def document():
         op = {
             "summary": summary,
             "x-permission": permission.value,
-            "x-stage": "planned" if key in PLANNED else "proposed-extension",
+            "x-stage": "planned"
+            if key in PLANNED
+            else ("live" if body is StatusChange else "proposed-extension"),
             "parameters": parameters,
             "responses": responses,
         }

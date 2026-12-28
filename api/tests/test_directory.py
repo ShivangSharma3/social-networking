@@ -112,7 +112,11 @@ def test_search_projection_and_detail(admin):
     )["items"] == [row]
     assert not get(admin, q=term + "_%", status="active")["items"]
     detail = client.get(URL + "/" + str(uid), headers=headers(admin.hex)).json()
-    assert set(detail.pop("allowed_actions")) == {"pictures.status", "pictures.remove"}
+    assert set(detail.pop("allowed_actions")) == {
+        "pictures.status",
+        "pictures.remove",
+        "users.restore",
+    }
     assert detail == {**row, "access_version": 1}
     unknown = uuid4()
     assert (

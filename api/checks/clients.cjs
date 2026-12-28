@@ -65,6 +65,7 @@ async function check() {
     assert.deepEqual(detail.allowed_actions.sort(), [
       "pictures.remove",
       "pictures.status",
+      "users.suspend",
     ]);
     const { roles, access_version, allowed_actions, ...basic } = detail;
     for (const row of [...rows, basic, ...result.items]) {
