@@ -21,7 +21,16 @@ export default function Member({
   const [notice, setNotice] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    const api = createApi(getToken, controller.signal);
+    const api = createApi(getToken, controller.signal, () => {
+      controller.abort();
+      setState(undefined);
+      setEdit(false);
+      setPictureOpen(false);
+      setNotice("");
+      setError(
+        "Account access is restricted. Check again after access is restored or sign out.",
+      );
+    });
     async function load() {
       setError("");
       const { id } = await api.provision();

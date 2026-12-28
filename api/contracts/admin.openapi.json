@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Admin controls · design only",
-    "version": "4.1-draft",
+    "title": "Admin controls · live and planned operations",
+    "version": "4.5",
     "description": "New and changed operations only. Every operation requires active staff, recent MFA and server-side permission checks. Mutations require a trimmed reason and current account access version. Never change your own status or roles. Moderators can act only on members."
   },
   "security": [
@@ -846,7 +846,7 @@
       "post": {
         "summary": "Suspend an active account",
         "x-permission": "users.suspend",
-        "x-stage": "planned",
+        "x-stage": "live",
         "parameters": [
           {
             "name": "account_id",
@@ -946,7 +946,7 @@
       "post": {
         "summary": "Restore a suspended account with remaining roles",
         "x-permission": "users.restore",
-        "x-stage": "planned",
+        "x-stage": "live",
         "parameters": [
           {
             "name": "account_id",

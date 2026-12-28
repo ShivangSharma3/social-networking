@@ -23,7 +23,7 @@ async function main() {
       loader: "tsx",
     },
     bundle: true,
-    alias: {react: path.resolve("../web/node_modules/react")},
+    alias: { react: path.resolve("../web/node_modules/react") },
     write: false,
     outdir: tmp,
     jsx: "automatic",
@@ -107,6 +107,27 @@ async function main() {
       await page.getByRole("heading", { name: "Alice", level: 1 }).waitFor();
       assert.equal(await saved(), first);
       assert.equal(await upload("bob"), second);
+      const changeStatus = async (label, outcome) => {
+        await login("moderator");
+        await button("View alice").click();
+        await button(label + " account").click();
+        await page
+          .getByRole("textbox", { name: "Reason for the audit log" })
+          .fill("Case 45");
+        await button("Review change").click();
+        await button("Confirm " + label.toLowerCase()).click();
+        await page.getByText("is now " + outcome + ".").waitFor();
+      };
+      await changeStatus("Suspend", "suspended");
+      await login("alice");
+      await page.getByText(/Account access is restricted/).waitFor();
+      assert.equal(await page.locator("img").count(), 0);
+      await changeStatus("Restore", "active");
+      await login("alice");
+      assert.equal(await saved(), second);
+      console.log(
+        "Chrome passed staff suspension, member denial and restoration with the same session",
+      );
       await login("moderator");
       await button("View alice").click();
       await button("Check picture status").click();

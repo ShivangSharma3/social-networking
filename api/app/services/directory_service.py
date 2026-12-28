@@ -52,15 +52,19 @@ def get_user(user: dict, account_id: UUID) -> OwnerAccountDetail | AccountDetail
         if row is None:
             raise AccountMissing()
         actions = set()
+        candidates = [
+            Permission.SUSPEND if row.status == "active" else Permission.RESTORE
+        ]
         if row.profile_completed:
-            for action in (Permission.PICTURE_STATUS, Permission.PICTURE_REMOVE):
-                try:
-                    require(
-                        decision.actor, action, now=decision.now, target=decision.target
-                    )
-                except AccessDenied:
-                    continue
-                actions.add(action)
+            candidates.extend((Permission.PICTURE_STATUS, Permission.PICTURE_REMOVE))
+        for action in candidates:
+            try:
+                require(
+                    decision.actor, action, now=decision.now, target=decision.target
+                )
+            except AccessDenied:
+                continue
+            actions.add(action)
         fields = DirectoryUser.model_validate(row).model_dump()
         fields.update(access_version=row.access_version, allowed_actions=actions)
         if Role.OWNER in decision.actor.account.roles:

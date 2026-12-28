@@ -365,3 +365,22 @@ test("retry a rejected image response, then replace and release both old URLs", 
   await act(async () => root.render(null));
   expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:picture-3");
 });
+
+test("a denied save clears the private draft and restoration reloads saved data", async () => {
+  await mount();
+  await click(q(".profile-grid button"));
+  await type("bio", "sensitive draft");
+  request.mockResolvedValueOnce(reply({}, 403));
+  await click(q("[type=submit]"));
+  expect(q("form")).toBeNull();
+  expect(q(".profile-grid")).toBeNull();
+  expect(host.textContent).not.toContain("Alice");
+  expect(host.textContent).not.toContain("id1");
+  expect(host.textContent).toContain("access is restricted");
+  expect(host.textContent).toContain("Sign out");
+  request
+    .mockResolvedValueOnce(reply({ id: "id1" }))
+    .mockResolvedValueOnce(reply(profile));
+  await click(q(".load button"));
+  expect(q("h1").textContent).toBe("Alice");
+});

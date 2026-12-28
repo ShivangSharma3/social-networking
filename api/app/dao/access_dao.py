@@ -117,3 +117,27 @@ def read_accounts(db: Session, ids: set[UUID]):
         .with_for_update(read=True)
     )
     return {row.id: row for row in db.execute(stmt)}
+
+
+def lock_active_policy(db: Session) -> bool:
+    return db.scalar(sa.select(sa.func.public.lock_active_policy())) is True
+
+
+def change_status(
+    db: Session,
+    actor: UUID,
+    target: UUID,
+    version: int,
+    *,
+    suspend: bool,
+    reason: str,
+    request_id: UUID,
+) -> int | None:
+    """The restricted database operation writes the matching success audit row."""
+    return db.scalar(
+        sa.select(
+            sa.func.public.change_account_status(
+                actor, target, version, suspend, reason, request_id
+            )
+        )
+    )

@@ -24,6 +24,7 @@ class Decision:
     effective: frozenset[Permission]
     target: Account | None
     now: int
+    target_version: int | None
 
 
 def snapshot(db, row):
@@ -36,7 +37,9 @@ def snapshot(db, row):
 def authorize(
     db: Session, user: dict, permission: Permission, *, account_id: UUID | None = None
 ) -> Decision:
-    if not access_dao.active(db):
+    mutation = permission in (Permission.SUSPEND, Permission.RESTORE)
+    active = access_dao.lock_active_policy if mutation else access_dao.active
+    if not active(db):
         raise AccessDenied()
     identity = account_dao.find_by_subject(db, user["sub"])
     if identity is None:
@@ -44,7 +47,8 @@ def authorize(
     ids = {identity.id}
     if account_id is not None:
         ids.add(account_id)
-    rows = access_dao.read_accounts(db, ids)
+    lock = access_dao.lock_accounts if mutation else access_dao.read_accounts
+    rows = lock(db, ids)
     current = rows.get(identity.id)
     if current is None or current.subject != user["sub"]:
         raise AccessDenied()
@@ -62,4 +66,10 @@ def authorize(
     require(
         actor, permission, now=now, target=target if permission in TARGETED else None
     )
-    return Decision(actor, effective, target, now)
+    return Decision(
+        actor,
+        effective,
+        target,
+        now,
+        rows[account_id].access_version if target else None,
+    )
