@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Admin controls · live and planned operations",
-    "version": "4.5",
+    "version": "4.6",
     "description": "New and changed operations only. Every operation requires active staff, recent MFA and server-side permission checks. Mutations require a trimmed reason and current account access version. Never change your own status or roles. Moderators can act only on members."
   },
   "security": [
@@ -1046,7 +1046,7 @@
       "post": {
         "summary": "Grant a role to another active account",
         "x-permission": "roles.grant",
-        "x-stage": "planned",
+        "x-stage": "live",
         "parameters": [
           {
             "name": "account_id",
@@ -1146,7 +1146,7 @@
       "post": {
         "summary": "Revoke a role while preserving an active owner",
         "x-permission": "roles.revoke",
-        "x-stage": "planned",
+        "x-stage": "live",
         "parameters": [
           {
             "name": "account_id",

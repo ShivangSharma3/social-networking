@@ -1,4 +1,4 @@
-"""Strict status commands use the reviewed staff error contract."""
+"""Strict account access commands use the reviewed staff error contract."""
 
 from uuid import UUID
 
@@ -22,16 +22,21 @@ from app.schemas.admin_controls import (
     AdminError,
     ErrorCode,
     ErrorInfo,
+    RoleChange,
+    RolesResult,
     StatusChange,
 )
-from app.services import account_status
+from app.services import account_status, staff_roles
 
 ERRORS = {
     401: (ErrorCode.INVALID_SESSION, "Sign in again."),
     403: (ErrorCode.ACCESS_DENIED, "Access denied."),
     404: (ErrorCode.NOT_FOUND, "Account unavailable."),
     409: (ErrorCode.ACCESS_CONFLICT, "Reload account details and review the change."),
-    422: (ErrorCode.INVALID_REQUEST, "Provide a valid account ID, version and reason."),
+    422: (
+        ErrorCode.INVALID_REQUEST,
+        "Check the account ID, role if required, version and reason.",
+    ),
     503: (ErrorCode.SERVICE_UNAVAILABLE, "Service temporarily unavailable."),
 }
 
@@ -44,7 +49,7 @@ def error(status: int):
     return JSONResponse(body.model_dump(mode="json"), status_code=status)
 
 
-class StatusRoute(APIRoute):
+class AccessRoute(APIRoute):
     def get_route_handler(self):
         original = super().get_route_handler()
 
@@ -70,7 +75,7 @@ class StatusRoute(APIRoute):
 router = APIRouter(
     prefix="/admin/users",
     tags=["admin"],
-    route_class=StatusRoute,
+    route_class=AccessRoute,
     responses={status: {"model": AdminError} for status in ERRORS},
 )
 
@@ -83,3 +88,13 @@ def suspend(account_id: UUID, data: StatusChange, user: StaffIdentity) -> Access
 @router.post("/{account_id}/restore")
 def restore(account_id: UUID, data: StatusChange, user: StaffIdentity) -> AccessResult:
     return account_status.change(user, account_id, data, suspend=False)
+
+
+@router.post("/{account_id}/roles/grant")
+def grant_role(account_id: UUID, data: RoleChange, user: StaffIdentity) -> RolesResult:
+    return staff_roles.change(user, account_id, data, grant=True)
+
+
+@router.post("/{account_id}/roles/revoke")
+def revoke_role(account_id: UUID, data: RoleChange, user: StaffIdentity) -> RolesResult:
+    return staff_roles.change(user, account_id, data, grant=False)

@@ -92,7 +92,7 @@ def document():
         "openapi": "3.1.0",
         "info": {
             "title": "Admin controls · live and planned operations",
-            "version": "4.5",
+            "version": "4.6",
             "description": "New and changed operations only. Every operation requires active staff, recent MFA and server-side permission checks. Mutations require a trimmed reason and current account access version. Never change your own status or roles. Moderators can act only on members.",
         },
         "security": [{"HTTPBearer": []}],
@@ -150,7 +150,9 @@ def document():
             "x-permission": permission.value,
             "x-stage": "planned"
             if key in PLANNED
-            else ("live" if body is StatusChange else "proposed-extension"),
+            else (
+                "live" if body in (StatusChange, RoleChange) else "proposed-extension"
+            ),
             "parameters": parameters,
             "responses": responses,
         }
