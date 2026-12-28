@@ -6,13 +6,14 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import AccessDenied, AccountMissing
+from app.core.exceptions import AccessDenied, AccountMissing, MfaRequired
 from app.dao import access_dao, account_dao
 from app.policies.admin import (
     TARGETED,
     Account,
     Actor,
     Permission,
+    fresh_mfa,
     permissions,
     require,
 )
@@ -59,6 +60,14 @@ def authorize(
         raise AccessDenied()
     actor = Actor(snapshot(db, current), user.get("fva"), user["iat"])
     now = int(time.time())
+    # Only the actor's own session check can signal a second-factor challenge.
+    if (
+        permission == Permission.ADMIN_READ
+        and current.status == "active"
+        and actor.account.roles
+        and not fresh_mfa(actor.factors, actor.issued_at, now)
+    ):
+        raise MfaRequired()
     effective = permissions(actor, now=now)
     # An unauthorized caller must not learn whether the requested account exists.
     if permission not in effective:

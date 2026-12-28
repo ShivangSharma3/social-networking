@@ -1,4 +1,4 @@
-from app.core.exceptions import AccessDenied, AccountMissing
+from app.core.exceptions import AccessDenied, AccountMissing, AccountSuspended
 from app.dao import account_dao
 from app.db.database import Session
 from app.schemas.account import AccountView
@@ -7,6 +7,8 @@ from app.schemas.account import AccountView
 def _active_account(row) -> AccountView:
     if row is None:
         raise AccountMissing()
+    if row.status == "suspended":
+        raise AccountSuspended()
     if row.status != "active":
         raise AccessDenied()
     return AccountView(id=row.id, status=row.status)

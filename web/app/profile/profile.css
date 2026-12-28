@@ -350,3 +350,13 @@
 .member .picture-editor input[type="file"][hidden] {
   display: none;
 }
+.member .recovery {
+  max-width: 620px;
+  background: #e5eddf;
+  border-radius: 20px;
+  padding: clamp(20px, 5vw, 44px);
+}
+.member button:focus-visible, .member summary:focus-visible {
+  outline: 3px solid #996426;
+  outline-offset: 4px;
+}

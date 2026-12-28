@@ -25,6 +25,14 @@ class AccessDenied(AppError):
     pass
 
 
+class MfaRequired(AccessDenied):
+    pass
+
+
+class AccountSuspended(AccessDenied):
+    pass
+
+
 class UsernameTaken(AppError):
     pass
 

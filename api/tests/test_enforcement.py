@@ -118,6 +118,8 @@ def wait_for_waiter(db):
     # Observe the dependency in PostgreSQL, without treating a fixed sleep as proof.
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
+        # A new worker connection may start after the first activity snapshot.
+        db.execute(sa.text("SELECT pg_stat_clear_snapshot()"))
         if db.scalar(
             sa.text("""SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname=current_database()
              AND pg_backend_pid()=ANY(pg_blocking_pids(pid)))""")
@@ -188,3 +190,29 @@ def test_profile_writer_keeps_guard_through_sql(monkeypatch, create):
             ).status_code
             == 200
         )
+
+
+def test_session_recovery_signals_are_scoped_to_the_current_actor():
+    sub, uid, token = member()
+    stale = headers(sub, fva=[1, 16])
+    me = ADMIN + "/me"
+    assert "MFA_REQUIRED" not in client.get(me, headers=stale).text
+    staff(sub, True, "auditor")
+    result = client.get(me, headers=stale)
+    assert (
+        result.status_code == 403 and result.json()["error"]["code"] == "MFA_REQUIRED"
+    )
+    near_expiry = headers(sub, fva=[1, 15], iat=int(time.time()) - 30)
+    assert 0 < client.get(me, headers=near_expiry).json()["mfa_remaining_seconds"] <= 30
+    from tests.test_account_status import change, create, event
+
+    assert event(result).outcome == "denied"
+    _, owner = create("owner")
+    assert change(owner, uid, 2).status_code == 200
+    assert "MFA_REQUIRED" not in client.get(me, headers=stale).text
+    assert (
+        client.get("/v1/me", headers=token).json()["error"]["code"]
+        == "ACCOUNT_SUSPENDED"
+    )
+    assert change(owner, uid, 3, "restore").status_code == 200
+    assert client.get(me, headers=token).status_code == 200

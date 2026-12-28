@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { SignOutButton, useClerk } from "@clerk/nextjs";
 import { createApi, ApiError, type Api, type Profile, toDraft } from "./api";
+import MemberRecovery, { type Failure } from "./MemberRecovery";
 import ProfileForm from "./ProfileForm";
 import PictureEditor from "./PictureEditor";
 import Preview from "./Preview";
@@ -10,29 +11,71 @@ type Ready = { api: Api; profile: Profile | null; id: string };
 export default function Member({
   getToken,
 }: {
-  getToken: () => Promise<string | null>;
+  getToken: (options?: { skipCache: boolean }) => Promise<string | null>;
 }) {
   const { openUserProfile } = useClerk();
   const [state, setState] = useState<Ready>();
-  const [error, setError] = useState("");
+  const [error, setError] = useState<Failure>();
+  const [offline, setOffline] = useState(false);
   const [attempt, retry] = useState(0);
   const [pictureOpen, setPictureOpen] = useState(false);
   const [edit, setEdit] = useState(false);
   const [notice, setNotice] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    const api = createApi(getToken, controller.signal, () => {
+    function lock(failure: Failure) {
       controller.abort();
       setState(undefined);
       setEdit(false);
       setPictureOpen(false);
       setNotice("");
-      setError(
-        "Account access is restricted. Check again after access is restored or sign out.",
-      );
-    });
+      setOffline(false);
+      setError(failure);
+    }
+    let fresh = attempt > 0;
+    const api = createApi(
+      () => {
+        if (!fresh) return getToken();
+        fresh = false;
+        return getToken({ skipCache: true });
+      },
+      controller.signal,
+      (e) =>
+        lock(
+          e.status === 401
+            ? "expired"
+            : e.code === "ACCOUNT_SUSPENDED"
+              ? "suspended"
+              : "restricted",
+        ),
+    );
+    let accountId = "";
+    let checking = false;
+    async function check() {
+      if (
+        !accountId ||
+        checking ||
+        controller.signal.aborted ||
+        document.hidden
+      )
+        return;
+      checking = true;
+      try {
+        const result = await api.checkAccount();
+        if (controller.signal.aborted) return;
+        if (result.id !== accountId) return lock("expired");
+        setOffline(false);
+      } catch (e) {
+        if (!controller.signal.aborted) {
+          if (e instanceof ApiError && e.status === 404) lock("expired");
+          else setOffline(true);
+        }
+      } finally {
+        checking = false;
+      }
+    }
     async function load() {
-      setError("");
+      setError(undefined);
       const { id } = await api.provision();
       let profile = null;
       try {
@@ -40,12 +83,23 @@ export default function Member({
       } catch (e) {
         if (!(e instanceof ApiError && e.status === 404)) throw e;
       }
-      if (!controller.signal.aborted) setState({ api, id, profile });
+      if (!controller.signal.aborted) {
+        accountId = id;
+        setState({ api, id, profile });
+      }
     }
-    load().catch((e) => {
-      if (!controller.signal.aborted) setError(e.message);
+    load().catch(() => {
+      if (!controller.signal.aborted) lock("unavailable");
     });
-    return () => controller.abort();
+    const timer = setInterval(check, 60000);
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("online", check);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("online", check);
+    };
   }, [getToken, attempt]);
   function saved(profile: Profile, message: string) {
     if (!state) return;
@@ -57,11 +111,14 @@ export default function Member({
   const profile = state?.profile;
   return (
     <div className="member">
+      {offline && (
+        <p role="alert">
+          Connection interrupted. Your last loaded data may be out of date.
+          We’ll check access again when you reconnect.
+        </p>
+      )}
       {!state ? (
-        <div className="load" role="status">
-          {error || "Loading your profile…"}{" "}
-          {error && <button onClick={() => retry(attempt + 1)}>Retry</button>}
-        </div>
+        <MemberRecovery failure={error} retry={() => retry((x) => x + 1)} />
       ) : !profile || edit ? (
         <ProfileForm api={state.api} profile={profile} onSaved={saved} />
       ) : (
