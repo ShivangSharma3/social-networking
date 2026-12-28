@@ -158,12 +158,19 @@
             "title": "Permissions",
             "type": "array",
             "uniqueItems": true
+          },
+          "mfa_remaining_seconds": {
+            "description": "Seconds until the current signed factor age first exceeds policy.",
+            "minimum": 1,
+            "title": "Mfa Remaining Seconds",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "status",
-          "permissions"
+          "permissions",
+          "mfa_remaining_seconds"
         ],
         "title": "AdminMe",
         "type": "object"
@@ -502,6 +509,7 @@
       "ErrorCode": {
         "enum": [
           "INVALID_SESSION",
+          "MFA_REQUIRED",
           "ACCESS_DENIED",
           "NOT_FOUND",
           "ACCESS_CONFLICT",
@@ -735,7 +743,7 @@
       "get": {
         "summary": "Show my effective permissions",
         "x-permission": "admin.read",
-        "x-stage": "proposed-extension",
+        "x-stage": "live",
         "parameters": [],
         "responses": {
           "200": {
@@ -759,7 +767,7 @@
             }
           },
           "403": {
-            "description": "ACCESS_DENIED",
+            "description": "ACCESS_DENIED or MFA_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {

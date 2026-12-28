@@ -6,11 +6,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.exceptions import (
     AccessDenied,
     AccountMissing,
+    AccountSuspended,
     AppError,
     IdentityUnavailable,
     InvalidCursor,
     InvalidPicture,
     InvalidSession,
+    MfaRequired,
     PictureTooLarge,
     ProcessingUnavailable,
     ProfileExists,
@@ -19,6 +21,7 @@ from app.core.exceptions import (
     UnsupportedPicture,
     UsernameTaken,
 )
+from app.core.request_context import request_id
 
 ERRORS = {
     InvalidCursor: (422, "Invalid pagination cursor"),
@@ -55,6 +58,15 @@ PICTURE_ERRORS = {
 
 
 async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
+    if isinstance(exc, (MfaRequired, AccountSuspended)):
+        code = "MFA_REQUIRED" if isinstance(exc, MfaRequired) else "ACCOUNT_SUSPENDED"
+        return JSONResponse(
+            status_code=403,
+            content={
+                "error": {"code": code, "message": "Access denied"},
+                "request_id": str(request_id.get()),
+            },
+        )
     if type(exc) in PICTURE_ERRORS:
         status, code, message = PICTURE_ERRORS[type(exc)]
         return JSONResponse(

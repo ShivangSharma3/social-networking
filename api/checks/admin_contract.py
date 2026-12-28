@@ -142,7 +142,9 @@ def document():
             ):
                 continue
             responses[str(status)] = {
-                "description": code.value,
+                "description": "ACCESS_DENIED or MFA_REQUIRED"
+                if result is AdminMe and status == 403
+                else code.value,
                 **content(ref(AdminError)),
             }
         op = {
@@ -153,7 +155,7 @@ def document():
             else (
                 "live"
                 if body in (StatusChange, RoleChange)
-                or result in (AuditPage, AuditDetail)
+                or result in (AuditPage, AuditDetail, AdminMe)
                 else "proposed-extension"
             ),
             "parameters": parameters,

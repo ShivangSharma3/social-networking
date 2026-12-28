@@ -61,6 +61,10 @@ class AdminMe(Contract):
     id: UUID
     status: Literal["active"]
     permissions: frozenset[Permission]
+    mfa_remaining_seconds: int = Field(
+        ge=1,
+        description="Seconds until the current signed factor age first exceeds policy.",
+    )
 
 
 class AccountDetail(DirectoryUser):
@@ -123,6 +127,7 @@ class AuditPage(Contract):
 
 class ErrorCode(StrEnum):
     INVALID_SESSION = "INVALID_SESSION"
+    MFA_REQUIRED = "MFA_REQUIRED"
     ACCESS_DENIED = "ACCESS_DENIED"
     NOT_FOUND = "NOT_FOUND"
     ACCESS_CONFLICT = "ACCESS_CONFLICT"

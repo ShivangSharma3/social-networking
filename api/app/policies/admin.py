@@ -78,9 +78,9 @@ class Account:
         )
 
 
-def fresh_mfa(factors: object, issued_at: object, now: int) -> bool:
+def mfa_remaining(factors: object, issued_at: object, now: int) -> int:
     """Clerk reports ages in minutes. Count whole additional minutes since issuance."""
-    return (
+    if not (
         isinstance(factors, list)
         and len(factors) == 2
         and all(type(age) is int and age >= -1 for age in factors)
@@ -88,8 +88,13 @@ def fresh_mfa(factors: object, issued_at: object, now: int) -> bool:
         and type(now) is int
         and 0 < issued_at <= now
         and factors[1] >= 0
-        and factors[1] + (now - issued_at) // 60 <= MFA_MAX_MINUTES
-    )
+    ):
+        return 0
+    return max(0, (MFA_MAX_MINUTES + 1 - factors[1]) * 60 - (now - issued_at))
+
+
+def fresh_mfa(factors: object, issued_at: object, now: int) -> bool:
+    return mfa_remaining(factors, issued_at, now) > 0
 
 
 @dataclass(frozen=True)
