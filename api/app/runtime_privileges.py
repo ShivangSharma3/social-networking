@@ -1,4 +1,4 @@
-"""Install the 4.6 API privileges on a dedicated, pre-created PostgreSQL login."""
+"""Install the 4.7 API privileges on a dedicated, pre-created PostgreSQL login."""
 
 import argparse
 
@@ -9,6 +9,7 @@ TABLES = (
     "profiles",
     "admin_grants",
     "admin_events",
+    "audit_history",
     "media_jobs",
     "account_roles",
     "admin_policy_guard",
@@ -50,9 +51,11 @@ def configure(conn, role: str):
         "SELECT ON public.account_roles",
         "SELECT (id,activation_id) ON public.admin_policy_guard",
         "INSERT ON public.admin_events",
+        "SELECT ON public.audit_history",
     ):
         conn.execute(sql.SQL("GRANT " + privileges + " TO {}").format(name))
     for table, ops in {
+        "audit_history": ("INSERT", "UPDATE", "DELETE"),
         "admin_events": ("SELECT", "UPDATE", "DELETE", "TRUNCATE", "TRIGGER"),
         "admin_grants": ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"),
         "account_roles": ("INSERT", "UPDATE", "DELETE", "TRUNCATE"),

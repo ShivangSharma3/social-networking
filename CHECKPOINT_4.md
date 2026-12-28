@@ -120,8 +120,8 @@ Use separate migration and runtime database roles. Allow only needed INSERT and 
 | 4.4 ✓ | Add request IDs and a shared transaction pattern for new and existing admin actions. | Simulated audit failure rolls back writes. Denials remain recorded. Secrets never enter event data. |
 | 4.5 ✓ | Build suspend and restore APIs with reasons, guard locking and version checks. | Access changes on the next request. Restoration preserves profile and picture. Concurrent stale decisions fail. |
 | 4.6 ✓ | Add owner-only grant and revoke APIs and verify legacy authorization paths stay disabled. | Simultaneous owner changes cannot leave zero active owners. Revocation takes effect on the next request. |
-| 4.7 | Implement filtered audit list, event detail, cursor pagination and audited reads. | Authorized reviewers can follow a case across pages. Members and moderators cannot read history. |
+| 4.7 ✓ | Implement filtered audit list, event detail, cursor pagination and audited reads. | Authorized reviewers can follow a case across pages. Members and moderators cannot read history. |
 | 4.8 | Extend the admin UI and member suspension state. | Browser tests cover confirmation, reason validation, stale versions, MFA expiry, role changes and clearing restricted data. |
 | 4.9 | Run integration, concurrency, migration, recovery and query-plan tests. | Demonstrate the full lifecycle with two owners, a moderator, auditor and member. Record local evidence and hosted checks still required. |
 
-See [request IDs and transactional audit logging](CHECKPOINT_4_4.md). See [suspension and restoration](CHECKPOINT_4_5.md). See [staff role management](CHECKPOINT_4_6.md). Continue with 4.7 for audit history. Keep shared rate limits and hosted release hardening in checkpoint 5.
+See [request IDs and transactional audit logging](CHECKPOINT_4_4.md). See [suspension and restoration](CHECKPOINT_4_5.md). See [staff role management](CHECKPOINT_4_6.md). See [audit history and filtering](CHECKPOINT_4_7.md). Continue with 4.8 for staff and member screens. Keep shared rate limits and hosted release hardening in checkpoint 5.

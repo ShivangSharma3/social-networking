@@ -249,6 +249,18 @@
             ],
             "title": "Outcome"
           },
+          "read_event_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Event Id"
+          },
           "legacy_event": {
             "anyOf": [
               {
@@ -324,6 +336,7 @@
           "request_id",
           "action",
           "outcome",
+          "read_event_id",
           "reason",
           "previous_status",
           "new_status",
@@ -448,6 +461,18 @@
             ],
             "title": "Outcome"
           },
+          "read_event_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Event Id"
+          },
           "legacy_event": {
             "anyOf": [
               {
@@ -468,7 +493,8 @@
           "target_id",
           "request_id",
           "action",
-          "outcome"
+          "outcome",
+          "read_event_id"
         ],
         "title": "AuditSummary",
         "type": "object"
@@ -1246,7 +1272,7 @@
       "get": {
         "summary": "List audit events newest first. Keep filters fixed. Start inclusive, end exclusive.",
         "x-permission": "audit.read",
-        "x-stage": "planned",
+        "x-stage": "live",
         "parameters": [
           {
             "name": "actor_account_id",
@@ -1472,7 +1498,7 @@
       "get": {
         "summary": "Read a restricted audit event including its reason",
         "x-permission": "audit.read",
-        "x-stage": "planned",
+        "x-stage": "live",
         "parameters": [
           {
             "name": "event_id",

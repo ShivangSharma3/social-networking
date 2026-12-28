@@ -151,7 +151,10 @@ def document():
             "x-stage": "planned"
             if key in PLANNED
             else (
-                "live" if body in (StatusChange, RoleChange) else "proposed-extension"
+                "live"
+                if body in (StatusChange, RoleChange)
+                or result in (AuditPage, AuditDetail)
+                else "proposed-extension"
             ),
             "parameters": parameters,
             "responses": responses,

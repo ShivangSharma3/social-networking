@@ -34,11 +34,8 @@ LIVE = MappingProxyType(
         ("GET", USER): Permission.USERS_READ,
         ("GET", USER + "/picture/status"): Permission.PICTURE_STATUS,
         ("POST", USER + "/picture/removal"): Permission.PICTURE_REMOVE,
-    }
-)
-PLANNED = MappingProxyType(
-    {
         ("GET", "/v1/admin/audit"): Permission.AUDIT_READ,
         ("GET", "/v1/admin/audit/{event_id}"): Permission.AUDIT_READ,
     }
 )
+PLANNED = MappingProxyType({})

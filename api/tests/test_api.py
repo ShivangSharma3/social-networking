@@ -135,6 +135,8 @@ def test_separate_staff_origin(monkeypatch):
             "me",
             "users",
             "users/stats",
+            "audit",
+            f"audit/{uid}",
             f"users/{uid}",
             f"users/{uid}/picture/status",
         ):
