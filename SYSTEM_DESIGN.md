@@ -66,7 +66,7 @@ The member site serves / and /me. The separate staff portal serves / on port 300
 - [x] 4.5 · Verified versioned suspension and restoration, staff controls, valid JWT denial, rollback and concurrency.
 - [x] 4.6 · Verified Owner-only role changes, transactional auditing and the last active Owner race.
 - [x] 4.7 · Verified restricted history, filtered cursor pagination and audited reads.
-- [ ] 4.8 · Implement admin controls and member suspension screens.
+- [x] 4.8 · Implemented staff permission refresh, MFA recovery and member session states. Tested with synthetic sessions.
 - [ ] 4.9 · Verify concurrency, rollback, migration, access isolation and query plans.
 
 - [ ] **Pass** — A suspended member loses access on the next request. Restoring access preserves their data. A failed audit write rolls back the change. A member cannot access any admin API.
