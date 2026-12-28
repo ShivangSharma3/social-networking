@@ -107,6 +107,15 @@ async function main() {
       await page.getByRole("heading", { name: "Alice", level: 1 }).waitFor();
       assert.equal(await saved(), first);
       assert.equal(await upload("bob"), second);
+      await login("moderator");
+      for (const [action, roles] of [["Grant", "auditor"], ["Revoke", "none"]]) {
+        await button("View alice").click();
+        await button(action + " auditor").click();
+        await page.getByRole("textbox", { name: "Reason for role change" }).fill("Case 46");
+        await button("Confirm " + action.toLowerCase()).click();
+        await page.getByText("Assigned roles are now " + roles + ".").waitFor();
+      }
+      console.log("Owner granted and revoked Auditor through the staff portal");
       const changeStatus = async (label, outcome) => {
         await login("moderator");
         await button("View alice").click();
