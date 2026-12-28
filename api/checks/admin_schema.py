@@ -173,6 +173,48 @@ def rehearsal(url, login):
                 json={"username": "alice", "display_name": "Alice"},
             ).raise_for_status()
             upload(client, member, 1, sample(False)).raise_for_status()
+            # Reuse the very same JWT before, during and after suspension.
+            profile = "/v1/me/profile"
+            baseline = client.get(profile, headers=member).raise_for_status().json()
+            image = (
+                client.get(profile + "/picture", headers=member)
+                .raise_for_status()
+                .content
+            )
+            target = f"/v1/admin/users/{uid}"
+            commands = []
+            for action, previous, current, version in [
+                ("suspend", "active", "suspended", 1),
+                ("restore", "suspended", "active", 2),
+            ]:
+                result = client.post(
+                    target + "/" + action,
+                    headers=mod,
+                    json={"version": version, "reason": "Case 45"},
+                ).raise_for_status()
+                assert result.json() == {
+                    "status": current,
+                    "access_version": version + 1,
+                }
+                commands.append((result.headers["X-Request-ID"], previous, current))
+                if action == "suspend":
+                    assert client.put("/v1/me", headers=member).status_code == 403
+                    assert client.get(profile, headers=member).status_code == 403
+                    assert (
+                        client.get(profile + "/picture", headers=member).status_code
+                        == 403
+                    )
+            assert client.get(profile, headers=member).json() == baseline
+            assert client.get(profile + "/picture", headers=member).content == image
+            with psycopg.connect(url.replace("+psycopg", "")) as operator:
+                for trace, previous, current in commands:
+                    assert operator.execute(
+                        "SELECT actor_account_id, target_id::text, previous_status, new_status FROM admin_events WHERE request_id=%s",
+                        (trace,),
+                    ).fetchall() == [(b, uid, previous, current)]
+            print(
+                "Same signed member token blocked, restored, and profile and picture preserved."
+            )
             assert client.get("/v1/admin/me", headers=mod).json()["status"] == "active"
             client.get("/v1/admin/users", headers=mod).raise_for_status()
             removed = client.post(
