@@ -64,7 +64,7 @@ The member site serves / and /me. The separate staff portal serves / on port 300
 - [x] 4.3 live verification · Verified Owner directory and totals with matching allowed events on the separate staff portal.
 - [x] 4.4 · Verified server-generated request IDs, staff audit outcomes, failure rollback and support references.
 - [x] 4.5 · Verified versioned suspension and restoration, staff controls, valid JWT denial, rollback and concurrency.
-- [ ] 4.6 · Manage staff assignments and protect the last active owner.
+- [x] 4.6 · Verified Owner-only role changes, transactional auditing and the last active Owner race.
 - [ ] 4.7 · Build restricted audit history and cursor pagination.
 - [ ] 4.8 · Implement admin controls and member suspension screens.
 - [ ] 4.9 · Verify concurrency, rollback, migration, access isolation and query plans.

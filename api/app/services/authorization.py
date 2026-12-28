@@ -37,7 +37,12 @@ def snapshot(db, row):
 def authorize(
     db: Session, user: dict, permission: Permission, *, account_id: UUID | None = None
 ) -> Decision:
-    mutation = permission in (Permission.SUSPEND, Permission.RESTORE)
+    mutation = permission in (
+        Permission.SUSPEND,
+        Permission.RESTORE,
+        Permission.GRANT,
+        Permission.REVOKE,
+    )
     active = access_dao.lock_active_policy if mutation else access_dao.active
     if not active(db):
         raise AccessDenied()

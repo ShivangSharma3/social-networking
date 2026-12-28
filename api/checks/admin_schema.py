@@ -6,6 +6,7 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 from uuid import uuid4
 
 import httpx
@@ -44,12 +45,12 @@ def rehearsal(url, login):
     a, b, event = uuid4(), uuid4(), uuid4()
     with psycopg.connect(url.replace("+psycopg", ""), autocommit=True) as db:
         db.execute(
-            "INSERT INTO accounts(id,subject,status) VALUES (%s,'old-a','active'),(%s,'moderator','unknown')",
+            "INSERT INTO accounts(id,subject,status) VALUES (%s,'bob','active'),(%s,'moderator','unknown')",
             (a, b),
         )
         db.execute("INSERT INTO admin_grants VALUES (%s),(%s)", (a, b))
         db.execute(
-            "INSERT INTO admin_events(id,subject,event) VALUES (%s,'old-a','allowed')",
+            "INSERT INTO admin_events(id,subject,event) VALUES (%s,'bob','allowed')",
             (event,),
         )
         migrate("upgrade", "head", blocked="Review unsupported account statuses")
@@ -113,7 +114,7 @@ def rehearsal(url, login):
             env,
             "app.operator_cli",
             "grant",
-            "old-a",
+            "bob",
             blocked="Legacy grant changes are disabled",
         )
         migrate("downgrade", "ca15a004d067", blocked="Cannot return to legacy grants")
@@ -138,6 +139,8 @@ def rehearsal(url, login):
             "SELECT * FROM admin_grants",
             "DELETE FROM admin_grants",
             "DELETE FROM account_roles",
+            "UPDATE account_roles SET role='owner'",
+            "INSERT INTO account_roles(account_id,role) SELECT id,'owner' FROM accounts",
             "UPDATE accounts SET status='active'",
             "UPDATE admin_policy_guard SET bootstrap_request_id=NULL",
         ):
@@ -146,6 +149,11 @@ def rehearsal(url, login):
             except psycopg.errors.InsufficientPrivilege:
                 continue
             raise AssertionError(statement)
+        for actor, target in [(b, a), (a, a)]:
+            assert db.execute(
+                "SELECT public.change_staff_role(%s,%s,2,'auditor',true,'Denied',%s)",
+                (actor, target, uuid4()),
+            ).fetchone() == (None,)
     with issuer() as (iss, key), tempfile.TemporaryDirectory() as tmp:
         origin = "http://localhost:3000"
         live = dict(
@@ -228,7 +236,16 @@ def rehearsal(url, login):
                     "SELECT actor_account_id, target_id::text, action, outcome FROM admin_events WHERE request_id=%s",
                     (removed.headers["X-Request-ID"],),
                 ).fetchall() == [(b, uid, "picture.remove", "allowed")]
-                operator.execute("DELETE FROM account_roles WHERE account_id=%s", (b,))
+                owner = {"Authorization": "Bearer " + tokens["bob"]}
+
+                def role_change(token, target, version, role="owner", action="revoke"):
+                    return client.post(
+                        f"/v1/admin/users/{target}/roles/{action}",
+                        headers=token,
+                        json=dict(version=version, role=role, reason="Reviewed case"),
+                    )
+
+                role_change(owner, b, 2, "moderator").raise_for_status()
                 assert operator.execute(
                     "SELECT count(*) FROM admin_grants WHERE account_id=%s", (b,)
                 ).fetchone() == (1,)
@@ -239,6 +256,31 @@ def rehearsal(url, login):
                     "SELECT actor_account_id, action, outcome FROM admin_events WHERE request_id=%s",
                     (denied.headers["X-Request-ID"],),
                 ).fetchall() == [(b, "directory.list", "denied")]
+            assert (
+                role_change(owner, b, 3, action="grant")
+                .raise_for_status()
+                .json()["access_version"]
+                == 4
+            )
+            start = Barrier(2)
+
+            def revoke(args):
+                start.wait(timeout=5)
+                return role_change(*args)
+
+            with ThreadPoolExecutor(2) as pool:
+                results = list(pool.map(revoke, [(owner, b, 4), (mod, a, 2)]))
+            assert sorted(r.status_code for r in results) == [200, 403]
+            with psycopg.connect(url.replace("+psycopg", "")) as operator:
+                assert operator.execute(
+                    "SELECT count(*) FROM accounts a JOIN account_roles r ON a.id=r.account_id WHERE a.status='active' AND r.role='owner'"
+                ).fetchone() == (1,)
+            for token, result in zip([owner, mod], results, strict=True):
+                assert (
+                    client.get("/v1/admin/users", headers=token).status_code
+                    == result.status_code
+                )
+            print("Concurrent revocations left exactly one active Owner.")
         assert not list((Path(tmp) / "avatars").iterdir())
     print("Restricted login passed API, worker and denied privilege checks.")
 

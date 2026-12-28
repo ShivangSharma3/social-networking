@@ -29,6 +29,8 @@ LIVE = MappingProxyType(
         ("GET", "/v1/admin/users/stats"): Permission.USERS_READ,
         ("POST", USER + "/suspend"): Permission.SUSPEND,
         ("POST", USER + "/restore"): Permission.RESTORE,
+        ("POST", USER + "/roles/grant"): Permission.GRANT,
+        ("POST", USER + "/roles/revoke"): Permission.REVOKE,
         ("GET", USER): Permission.USERS_READ,
         ("GET", USER + "/picture/status"): Permission.PICTURE_STATUS,
         ("POST", USER + "/picture/removal"): Permission.PICTURE_REMOVE,
@@ -36,8 +38,6 @@ LIVE = MappingProxyType(
 )
 PLANNED = MappingProxyType(
     {
-        ("POST", USER + "/roles/grant"): Permission.GRANT,
-        ("POST", USER + "/roles/revoke"): Permission.REVOKE,
         ("GET", "/v1/admin/audit"): Permission.AUDIT_READ,
         ("GET", "/v1/admin/audit/{event_id}"): Permission.AUDIT_READ,
     }

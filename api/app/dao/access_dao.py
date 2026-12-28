@@ -141,3 +141,24 @@ def change_status(
             )
         )
     )
+
+
+def change_role(
+    db: Session,
+    actor: UUID,
+    target: UUID,
+    version: int,
+    role: Role,
+    *,
+    grant: bool,
+    reason: str,
+    request_id: UUID,
+) -> int | None:
+    """Apply one role delta and its success event under the database guard."""
+    return db.scalar(
+        sa.select(
+            sa.func.public.change_staff_role(
+                actor, target, version, role.value, grant, reason, request_id
+            )
+        )
+    )

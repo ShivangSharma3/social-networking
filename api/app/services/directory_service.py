@@ -55,6 +55,10 @@ def get_user(user: dict, account_id: UUID) -> OwnerAccountDetail | AccountDetail
         candidates = [
             Permission.SUSPEND if row.status == "active" else Permission.RESTORE
         ]
+        if row.status == "active" and decision.target.roles != frozenset(Role):
+            candidates.append(Permission.GRANT)
+        if decision.target.roles:
+            candidates.append(Permission.REVOKE)
         if row.profile_completed:
             candidates.extend((Permission.PICTURE_STATUS, Permission.PICTURE_REMOVE))
         for action in candidates:
