@@ -384,3 +384,71 @@ test("a denied save clears the private draft and restoration reloads saved data"
   await click(q(".load button"));
   expect(q("h1").textContent).toBe("Alice");
 });
+
+test("a suspended member loses an open draft and can recheck after restoration", async () => {
+  await mount();
+  await click(q(".profile-grid button"));
+  await type("bio", "private draft");
+  request.mockResolvedValueOnce(
+    reply({ error: { code: "ACCOUNT_SUSPENDED" } }, 403),
+  );
+  await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+  expect(request.mock.calls.at(-1)[0]).toMatch(/\/v1\/me$/);
+  expect(host.textContent).toContain("Account suspended");
+  expect(host.textContent).not.toContain("Alice");
+  expect(q("form")).toBeNull();
+  request
+    .mockResolvedValueOnce(reply({ id: "id1" }))
+    .mockResolvedValueOnce(reply(profile));
+  await click(q(".load button"));
+  expect(host.textContent).toContain("Alice");
+  expect(host.textContent).not.toContain("private draft");
+});
+
+test("expired session clears the profile and refreshes the token without replaying a save", async () => {
+  const token = vi.fn().mockResolvedValue("test");
+  request
+    .mockResolvedValueOnce(reply({ id: "id1" }))
+    .mockResolvedValueOnce(reply(profile));
+  await act(async () => root.render(<Member getToken={token} />));
+  await click(q(".profile-grid button"));
+  await type("bio", "expired draft");
+  request.mockResolvedValueOnce(reply({}, 401));
+  await click(q("[type=submit]"));
+  expect(host.textContent).toContain("Session expired");
+  expect(q("form")).toBeNull();
+  request
+    .mockResolvedValueOnce(reply({ id: "id1" }))
+    .mockResolvedValueOnce(reply(profile));
+  await click(q(".load button"));
+  expect(token).toHaveBeenCalledWith({ skipCache: true });
+  expect(
+    request.mock.calls.filter(([, opts]) => opts.method === "PATCH"),
+  ).toHaveLength(1);
+  expect(host.textContent).toContain("Alice");
+});
+
+test("connection loss warns without erasing a draft, then checks access again", async () => {
+  await mount();
+  await click(q(".profile-grid button"));
+  await type("bio", "draft to keep");
+  request
+    .mockRejectedValueOnce(new Error("network down"))
+    .mockResolvedValueOnce(reply({ id: "id1" }));
+  await act(async () => window.dispatchEvent(new Event("online")));
+  expect(host.textContent).toContain("Connection interrupted");
+  await act(async () => window.dispatchEvent(new Event("online")));
+  expect(host.textContent).not.toContain("Connection interrupted");
+  expect(q("#bio").value).toBe("draft to keep");
+});
+
+test("a visible idle profile rechecks suspension without a user action", async () => {
+  vi.useFakeTimers();
+  await mount();
+  request.mockResolvedValueOnce(
+    reply({ error: { code: "ACCOUNT_SUSPENDED" } }, 403),
+  );
+  await act(async () => vi.advanceTimersByTimeAsync(60000));
+  expect(host.textContent).toContain("Account suspended");
+  expect(host.textContent).not.toContain("Alice");
+});

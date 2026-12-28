@@ -49,7 +49,7 @@ export class ApiError extends Error {
 export function createApi(
   getToken: () => Promise<string | null>,
   session: AbortSignal,
-  onDenied?: () => void,
+  onDenied?: (error: ApiError) => void,
 ) {
   async function request<T>(
     path: string,
@@ -60,7 +60,15 @@ export function createApi(
   ): Promise<T> {
     const token = await getToken();
     session.throwIfAborted();
-    if (!token) throw new Error("Your session expired. Sign in again.");
+    if (!token) {
+      const error = new ApiError(
+        401,
+        "INVALID_SESSION",
+        "Your session expired. Sign in again.",
+      );
+      onDenied?.(error);
+      throw error;
+    }
     signal.throwIfAborted();
     const multipart = body instanceof FormData;
     const response = await fetch(
@@ -69,7 +77,8 @@ export function createApi(
         path,
       {
         method,
-        signal,
+        signal:
+          signal === session ? session : AbortSignal.any([signal, session]),
         cache: "no-store",
         headers: {
           Authorization: "Bearer " + token,
@@ -79,9 +88,19 @@ export function createApi(
       },
     );
     session.throwIfAborted();
-    if (response.status === 403 && onDenied) {
-      onDenied();
-      throw new ApiError(403, "ACCESS_DENIED", "Account access denied.");
+    signal.throwIfAborted();
+    if (response.status === 401 || response.status === 403) {
+      const data = await response.json().catch(() => null);
+      session.throwIfAborted();
+      const error = new ApiError(
+        response.status,
+        data?.error?.code || "",
+        response.status === 401
+          ? "Session expired. Sign in again."
+          : "Account access denied.",
+      );
+      onDenied?.(error);
+      throw error;
     }
     if (binary && response.ok) {
       if (response.headers.get("Content-Type")?.split(";")[0] !== "image/webp")
@@ -129,6 +148,7 @@ export function createApi(
     },
     removePicture: (version: number) =>
       request<Profile>("/me/profile/picture?version=" + version, "DELETE"),
+    checkAccount: () => request<{ id: string }>("/me"),
     provision: () => request<{ id: string }>("/me", "PUT"),
     read: () => request<Profile>("/me/profile"),
     available: (name: string, signal: AbortSignal) =>
