@@ -1,5 +1,6 @@
 """Proposed admin API payloads. Never accept an actor or effective permissions as input."""
 
+from datetime import timedelta
 from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
@@ -90,6 +91,8 @@ class AuditFilters(Contract):
     def valid_interval(self):
         if self.start and self.end and self.start >= self.end:
             raise ValueError("Expected start before end")
+        if self.start and self.end and self.end - self.start > timedelta(days=31):
+            raise ValueError("Maximum audit interval is 31 days")
         return self
 
 
@@ -101,6 +104,7 @@ class AuditSummary(Contract):
     request_id: UUID | None
     action: Action | None
     outcome: Outcome | None
+    read_event_id: UUID | None
     legacy_event: str | None = None
 
 

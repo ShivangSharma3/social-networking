@@ -13,6 +13,10 @@ class IdentityUnavailable(AppError):
     pass
 
 
+class AuditEventMissing(AppError):
+    pass
+
+
 class AccountMissing(AppError):
     pass
 

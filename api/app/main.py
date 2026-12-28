@@ -6,7 +6,14 @@ from app.core.exceptions import AppError
 from app.core.handlers import handle_app_error, handle_validation_error, safe_failures
 from app.core.request_context import REQUEST_HEADER, trace_request
 from app.dependencies.auth import settings
-from app.routes.v1 import account_status, accounts, admin, pictures, profiles
+from app.routes.v1 import (
+    account_status,
+    accounts,
+    admin,
+    audit_history,
+    pictures,
+    profiles,
+)
 
 app = FastAPI()
 app.add_exception_handler(AppError, handle_app_error)
@@ -33,3 +40,4 @@ app.include_router(admin.router, prefix="/v1")
 app.include_router(profiles.router, prefix="/v1")
 app.include_router(pictures.router, prefix="/v1")
 app.include_router(account_status.router, prefix="/v1")
+app.include_router(audit_history.router, prefix="/v1")

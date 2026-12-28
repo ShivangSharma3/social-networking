@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.core.exceptions import (
     AccessDenied,
     AccountMissing,
+    AuditEventMissing,
     InvalidCursor,
     PictureNotFound,
     ProfileMissing,
@@ -22,6 +23,8 @@ from app.services.authorization import Decision, authorize
 
 
 class Action(StrEnum):
+    AUDIT_LIST = "audit.list"
+    AUDIT_DETAIL = "audit.detail"
     ME = "admin.me"
     LIST = "directory.list"
     SEARCH = "directory.search"
@@ -36,6 +39,8 @@ class Action(StrEnum):
 
 
 REQUIRED = {
+    Action.AUDIT_LIST: Permission.AUDIT_READ,
+    Action.AUDIT_DETAIL: Permission.AUDIT_READ,
     Action.GRANT: Permission.GRANT,
     Action.REVOKE: Permission.REVOKE,
     Action.SUSPEND: Permission.SUSPEND,
@@ -49,6 +54,7 @@ REQUIRED = {
     Action.REMOVE: Permission.PICTURE_REMOVE,
 }
 REFUSALS = {
+    AuditEventMissing: "missing",
     AccessConflict: "conflict",
     AccessDenied: "denied",
     AccountMissing: "missing",
@@ -66,6 +72,7 @@ def audited[T](
     *,
     target: UUID | None = None,
     reason: str | None = None,
+    read_event_id: UUID | None = None,
     affected_role: Role | None = None,
 ) -> T:
     uid = request_id.get()
@@ -104,6 +111,7 @@ def audited[T](
                 actor_account_id=actor_id,
                 action=action.value,
                 outcome=outcome,
+                read_event_id=read_event_id,
                 affected_role=affected_role,
                 reason=reason if action == Action.REMOVE and failure is None else None,
             )

@@ -11,7 +11,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.exceptions import (
     AccessDenied,
     AccountMissing,
+    AuditEventMissing,
     IdentityUnavailable,
+    InvalidCursor,
     InvalidSession,
 )
 from app.core.request_context import request_id
@@ -31,11 +33,11 @@ from app.services import account_status, staff_roles
 ERRORS = {
     401: (ErrorCode.INVALID_SESSION, "Sign in again."),
     403: (ErrorCode.ACCESS_DENIED, "Access denied."),
-    404: (ErrorCode.NOT_FOUND, "Account unavailable."),
+    404: (ErrorCode.NOT_FOUND, "Record unavailable."),
     409: (ErrorCode.ACCESS_CONFLICT, "Reload account details and review the change."),
     422: (
         ErrorCode.INVALID_REQUEST,
-        "Check the account ID, role if required, version and reason.",
+        "Check the request fields and identifiers.",
     ),
     503: (ErrorCode.SERVICE_UNAVAILABLE, "Service temporarily unavailable."),
 }
@@ -60,11 +62,11 @@ class AccessRoute(APIRoute):
                 return error(401)
             except AccessDenied:
                 return error(403)
-            except AccountMissing:
+            except (AccountMissing, AuditEventMissing):
                 return error(404)
             except AccessConflict:
                 return error(409)
-            except RequestValidationError:
+            except (RequestValidationError, InvalidCursor):
                 return error(422)
             except (SQLAlchemyError, IdentityUnavailable):
                 return error(503)
