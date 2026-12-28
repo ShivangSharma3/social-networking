@@ -68,7 +68,7 @@ The member site serves / and /me. The separate staff portal serves / on port 300
 - [x] 4.7 · Verified restricted history, filtered cursor pagination and audited reads.
 - [x] 4.8 · Implemented staff permission refresh, MFA recovery and member session states. Tested with synthetic sessions.
 - [x] 4.9 · Local rehearsal passed for five accounts, concurrent access, rollback, migrations, restricted recovery and query plans.
-- [ ] Live Clerk · Complete second-factor reverification and confirm staff access.
+- [x] Live Clerk · Verified second-factor recovery, active Owner access, directory totals and audit reads with matching PostgreSQL events. Checkpoint 4 complete.
 
 - [x] **Pass** — A suspended member loses access on the next request. Restoring access preserves their data. A failed audit write rolls back the change. A member cannot access any admin API.
 

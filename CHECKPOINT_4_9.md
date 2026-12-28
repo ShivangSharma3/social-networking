@@ -1,6 +1,6 @@
 # Checkpoint 4.9 · Admin release rehearsal
 
-**Local automated checks passed.** The live Clerk session reached the second-factor requirement. Successful completion of that challenge remains a separate check. No hosted release was performed.
+**Checkpoint 4 complete.** All nine sub-checkpoints passed locally, including a real Clerk second-factor challenge on the separate staff portal. Hosted staging and deployment belong to checkpoint 5.
 
 ## What was tested
 
@@ -77,7 +77,20 @@ ruff check app tests checks
 
 Run npm test and npm run build -- --webpack in each frontend. Run python -m checks.storage with PICTURE_STORAGE=local and PICTURE_ROOT pointing to a fresh private temporary directory. Use the isolated requirements-storage-test.txt environment for python -m checks.storage --emulator.
 
-## Remaining verification
+## Live Clerk verification · Passed
 
-- Live Clerk challenge. Confirm that Check access again opens the second-factor prompt and returns to the authorized directory. Check the matching admin.me outcome without storing codes, tokens or identifiers.
+The portal requested an authenticator code when staff verification expired. After the Owner completed MFA, the directory loaded. The reviewer opened Audit history, inspected the successful identity check, then returned to the directory.
+
+| Recorded time on 28 December 2026 (UTC) | PostgreSQL audit result |
+| --- | --- |
+| 16:23:07 | admin.me denied before verification |
+| 16:23:24 | admin.me, directory.list and directory.stats allowed |
+| 16:23:41 | audit.list allowed |
+| 16:23:49 | audit.detail allowed and linked to the successful admin.me event through read_event_id |
+| 16:23:54 | directory.list and directory.stats allowed again |
+
+A read-only PostgreSQL check matched all eight events to one active Owner and the same Clerk subject. Eight distinct request IDs each had exactly one audit entry. No codes, identifiers or tokens are included here. The check changed no account, role, profile or picture.
+
+## Remaining deployment checks
+
 - Hosted staging. Verify the separate trusted origins with the actual deployment URLs, restricted staff hosting, shared rate limits, private object storage, backups and recovery. These belong to checkpoint 5.
