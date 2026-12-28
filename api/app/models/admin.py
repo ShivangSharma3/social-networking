@@ -47,6 +47,7 @@ audit = sa.Table(
     sa.Column("id", sa.Uuid, primary_key=True),
     sa.Column("subject", sa.String(255), nullable=False),
     sa.Column("event", sa.String(32), nullable=False),
+    sa.Column("read_event_id", sa.Uuid),
     sa.Column("target_id", sa.Uuid),
     sa.Column("reason", sa.String(500)),
     # Historical actor and target IDs survive deletion. No FK to a mutable account.
@@ -103,3 +104,5 @@ sa.Index(
     audit.c.request_id,
     postgresql_where=audit.c.request_id.is_not(None),
 )
+
+sa.Index("ix_admin_events_action_time", audit.c.action, audit.c.created_at, audit.c.id)

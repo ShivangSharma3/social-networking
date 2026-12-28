@@ -20,6 +20,7 @@ def record(
     request_id: uuid.UUID | None = None,
     action: str | None = None,
     outcome: str | None = None,
+    read_event_id: uuid.UUID | None = None,
     affected_role: Role | None = None,
 ) -> None:
     db.execute(
@@ -33,6 +34,7 @@ def record(
             outcome=outcome,
             affected_role=affected_role.value if affected_role else None,
             target_id=target_id,
+            read_event_id=read_event_id,
             reason=reason.strip() if reason is not None else None,
         )
     )
