@@ -2,11 +2,13 @@
 
 A social networking project for learning system design. Members sign in with Clerk and manage a private profile. Administrators use an MFA-protected directory with audited access.
 
-The Next.js frontend lives in `web/`. The FastAPI backend, PostgreSQL models and Alembic migrations live in `api/`.
+The member frontend lives in `web/`. The staff portal lives in the separate sibling repository `network-admin`. Set ADMIN_ORIGIN=http://localhost:3001 on the API. Run npm ci and npm run dev in the staff repository to start it. Cross-repository checks.run and checks.picture_browser expect both sibling checkouts. The FastAPI backend, PostgreSQL models and Alembic migrations live in `api/`.
 
 ## Checkpoint 4 · Complete admin controls
 
 [Design proposal and nine implementation checkpoints](CHECKPOINT_4.md)
+
+[4.3 · Central authorization and safe RBAC activation](CHECKPOINT_4_3.md)
 
 [4.2 · Schema, operator provisioning and database privileges](CHECKPOINT_4_2.md)
 
@@ -50,7 +52,7 @@ The Next.js frontend lives in `web/`. The FastAPI backend, PostgreSQL models and
 
 The UI is a local preview until Clerk is configured. This is a development starter. Do not deploy with real personal data yet.
 
-- [x] Production frontend build and local HTTP checks for /, /me and /admin
+- [x] Production frontend build and local HTTP checks for /, /me and the separate staff portal. The retired member /admin route returns 404
 - [x] PostgreSQL upgrade from empty database, one migration head and no schema drift
 - [x] 70 API tests with locally signed RSA tokens and a substituted signing key lookup
 - [x] Earlier Clerk login, signing key retrieval, MFA and admin access check
@@ -77,7 +79,7 @@ Use Node 20.19 or newer compatible Node release. In web run npm ci and npm run d
 
 ## API
 
-Use Python 3.13 and an empty PostgreSQL database owned by a development role. In api copy .env.example to .env and set the restricted runtime database URL and exact Clerk token issuer, including HTTPS. Set the audience only if configured in your tokens. Use localhost consistently for the browser origin. Quote shell values where needed. Never commit secrets. Keep the owner DATABASE_URL alone in ignored .env.operator. Use separate PostgreSQL logins and provision the runtime privileges using [checkpoint 4.2](CHECKPOINT_4_2.md).
+Use Python 3.13 and an empty PostgreSQL database owned by a development role. In api copy .env.example to .env and set the restricted runtime database URL and exact Clerk token issuer, including HTTPS. Set the audience only if configured in your tokens. Use localhost consistently for the browser origin. Quote shell values where needed. Never commit secrets. Keep the owner DATABASE_URL alone in ignored .env.operator. Use separate PostgreSQL logins and provision the runtime privileges using [checkpoint 4.3](CHECKPOINT_4_3.md).
 
 ~~~sh
 python3 -m venv .venv
@@ -100,18 +102,9 @@ set +a
 uvicorn app.main:app --no-access-log --reload --host 127.0.0.1 --port 8000
 ~~~
 
-Open http://localhost:8000/healthz. Visit /me after login to create the account. In a second shell with the same virtual environment and API variables, run the following with the verified Clerk user ID from the Clerk dashboard. The UUID on /me is a different identifier.
+Open http://localhost:8000/healthz. Visit /me to provision the first account on a new installation. Staff access is denied until the [reviewed activation procedure](CHECKPOINT_4_3.md) completes. Use an internal account UUID. The legacy grant command is retired. During upgrades drain all old processes before activation and configure the restricted login before restarting.
 
-~~~sh
-set -a
-source .env.operator
-set +a
-python -m app.operator_cli grant user_REPLACE_ME
-# To remove access
-python -m app.operator_cli revoke user_REPLACE_ME
-~~~
-
-Visit /admin directly. A granted user must have completed a second factor within 15 minutes. Sign out and sign back in with MFA to refresh. The HTML shells contain no private records. API authorization controls the data. See [Clerk session claims](https://clerk.com/docs/guides/sessions/session-tokens).
+Visit http://localhost:3001/ with the required directory permission and a second factor verified within 15 minutes. Sign out and back in with MFA if needed. See [Clerk session claims](https://clerk.com/docs/guides/sessions/session-tokens).
 
 ## Tests
 
@@ -123,7 +116,7 @@ DATABASE_URL="$TEST_DATABASE_URL" alembic upgrade head
 python -m pytest -q
 ~~~
 
-Then use two browser profiles and two Clerk accounts. Confirm distinct IDs, stable IDs after reload, clean sign-out and no stale account card after switching. Confirm the regular member cannot retrieve admin data. Grant the second account access, verify MFA and revoke it. Reload to confirm denial. For regression testing run npm test in web and ruff check app tests in api after installing Ruff.
+Then use two browser profiles and two Clerk accounts. Confirm distinct IDs, stable IDs after reload, clean sign-out and no stale account card after switching. Confirm the regular member cannot retrieve admin data. Use the isolated RBAC rehearsal to verify MFA and revocation. Reload to confirm denial. For regression testing run npm test in web and ruff check app tests in api after installing Ruff.
 
 ## License
 
