@@ -59,7 +59,7 @@ def benchmark(db):
         )
         db.execute("ANALYZE accounts, profiles")
 
-    db.execute("TRUNCATE profiles,admin_events,admin_grants,accounts")
+    db.execute("TRUNCATE profiles,account_roles,admin_grants,accounts")
     populate(1, 10)
     exact = "SELECT account_id FROM profiles WHERE username='member_7'"
     measure("tiny_exact", exact)

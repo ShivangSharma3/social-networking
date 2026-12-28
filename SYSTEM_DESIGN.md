@@ -58,7 +58,7 @@ Browser → Clerk for login. Browser → Render API with a Clerk session JWT as 
 [Architecture, proposed role matrix and acceptance tests](CHECKPOINT_4.md)
 
 - [x] 4.1 · [Authorization policy and API contracts](CHECKPOINT_4_1.md). Verified the role matrix, route inventory and OpenAPI draft.
-- [ ] 4.2 · Migrate roles, access versions and protected audit storage.
+- [x] 4.2 · [Roles, access versions and protected audit storage](CHECKPOINT_4_2.md). Verified migration, first-owner staging, concurrent retries and restricted runtime access.
 - [ ] 4.3 · Enforce active status, fresh MFA and permissions consistently.
 - [ ] 4.4 · Add request IDs and transactional audit outcomes.
 - [ ] 4.5 · Implement account suspension and restoration.

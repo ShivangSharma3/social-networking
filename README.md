@@ -8,6 +8,8 @@ The Next.js frontend lives in `web/`. The FastAPI backend, PostgreSQL models and
 
 [Design proposal and nine implementation checkpoints](CHECKPOINT_4.md)
 
+[4.2 · Schema, operator provisioning and database privileges](CHECKPOINT_4_2.md)
+
 [4.1 · Authorization policy, role matrix and API contracts](CHECKPOINT_4_1.md)
 
 ## Checkpoint 3 · Profile pictures
@@ -75,7 +77,7 @@ Use Node 20.19 or newer compatible Node release. In web run npm ci and npm run d
 
 ## API
 
-Use Python 3.13 and an empty PostgreSQL database owned by a development role. In api copy .env.example to .env and set the database URL and exact Clerk token issuer, including HTTPS. Set the audience only if configured in your tokens. Use localhost consistently for the browser origin. Quote shell values where needed. Never commit secrets.
+Use Python 3.13 and an empty PostgreSQL database owned by a development role. In api copy .env.example to .env and set the restricted runtime database URL and exact Clerk token issuer, including HTTPS. Set the audience only if configured in your tokens. Use localhost consistently for the browser origin. Quote shell values where needed. Never commit secrets. Keep the owner DATABASE_URL alone in ignored .env.operator. Use separate PostgreSQL logins and provision the runtime privileges using [checkpoint 4.2](CHECKPOINT_4_2.md).
 
 ~~~sh
 python3 -m venv .venv
@@ -84,15 +86,26 @@ python -m pip install -r requirements.txt
 set -a
 source .env
 set +a
-alembic upgrade head
-alembic heads
-alembic check
+(
+  set -e
+  set -a
+  source .env.operator
+  set +a
+  alembic upgrade head
+  alembic heads
+  alembic check
+  # For a new installation, supply the dedicated runtime login created by your DBA.
+  # python -m app.runtime_privileges network_api_local
+)
 uvicorn app.main:app --no-access-log --reload --host 127.0.0.1 --port 8000
 ~~~
 
 Open http://localhost:8000/healthz. Visit /me after login to create the account. In a second shell with the same virtual environment and API variables, run the following with the verified Clerk user ID from the Clerk dashboard. The UUID on /me is a different identifier.
 
 ~~~sh
+set -a
+source .env.operator
+set +a
 python -m app.operator_cli grant user_REPLACE_ME
 # To remove access
 python -m app.operator_cli revoke user_REPLACE_ME
