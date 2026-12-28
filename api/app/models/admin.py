@@ -29,6 +29,11 @@ guard = sa.Table(
     sa.Column("id", sa.SmallInteger, primary_key=True, autoincrement=False),
     sa.Column("bootstrap_request_id", sa.Uuid),
     sa.Column("legacy_count", sa.Integer),
+    sa.Column("activation_id", sa.Uuid),
+    sa.CheckConstraint(
+        "activation_id IS NULL OR bootstrap_request_id IS NOT NULL",
+        name="ck_rbac_activation",
+    ),
     sa.CheckConstraint(
         "(bootstrap_request_id IS NULL AND legacy_count IS NULL) OR (bootstrap_request_id IS NOT NULL AND legacy_count IS NOT NULL AND legacy_count >= 0)",
         name="ck_guard_bootstrap",

@@ -1,4 +1,4 @@
-"""Install the 4.2 API privileges on a dedicated, pre-created PostgreSQL login."""
+"""Install the 4.3 API privileges on a dedicated, pre-created PostgreSQL login."""
 
 import argparse
 
@@ -44,13 +44,14 @@ def configure(conn, role: str):
         "SELECT, INSERT (id,subject), UPDATE (access_version) ON public.accounts",
         "SELECT, INSERT, UPDATE ON public.profiles",
         "SELECT, INSERT, UPDATE, DELETE ON public.media_jobs",
-        "SELECT ON public.admin_grants,public.account_roles",
+        "SELECT ON public.account_roles",
+        "SELECT (id,activation_id) ON public.admin_policy_guard",
         "INSERT ON public.admin_events",
     ):
         conn.execute(sql.SQL("GRANT " + privileges + " TO {}").format(name))
     for table, ops in {
         "admin_events": ("SELECT", "UPDATE", "DELETE", "TRUNCATE", "TRIGGER"),
-        "admin_grants": ("INSERT", "UPDATE", "DELETE", "TRUNCATE"),
+        "admin_grants": ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"),
         "account_roles": ("INSERT", "UPDATE", "DELETE", "TRUNCATE"),
         "admin_policy_guard": ("INSERT", "UPDATE", "DELETE", "TRUNCATE"),
     }.items():

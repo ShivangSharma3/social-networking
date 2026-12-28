@@ -47,7 +47,11 @@ def page(db: Session, filters: Filters, after: tuple[datetime, UUID] | None):
 
 
 def detail(db: Session, account_id: UUID):
-    return db.execute(directory.where(a.id == account_id)).mappings().one_or_none()
+    return (
+        db.execute(directory.add_columns(a.access_version).where(a.id == account_id))
+        .mappings()
+        .one_or_none()
+    )
 
 
 def stats(db: Session):
