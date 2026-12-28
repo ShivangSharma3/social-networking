@@ -49,6 +49,7 @@ export class ApiError extends Error {
 export function createApi(
   getToken: () => Promise<string | null>,
   session: AbortSignal,
+  onDenied?: () => void,
 ) {
   async function request<T>(
     path: string,
@@ -78,6 +79,10 @@ export function createApi(
       },
     );
     session.throwIfAborted();
+    if (response.status === 403 && onDenied) {
+      onDenied();
+      throw new ApiError(403, "ACCESS_DENIED", "Account access denied.");
+    }
     if (binary && response.ok) {
       if (response.headers.get("Content-Type")?.split(";")[0] !== "image/webp")
         throw new Error("Unexpected picture format.");
