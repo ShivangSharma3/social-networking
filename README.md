@@ -8,6 +8,8 @@ The member frontend lives in `web/`. The staff portal lives in the separate sibl
 
 [Design proposal and nine implementation checkpoints](CHECKPOINT_4.md)
 
+[4.9 · Admin release rehearsal and evidence](CHECKPOINT_4_9.md)
+
 [4.8 · Staff and member session recovery](CHECKPOINT_4_8.md)
 
 [4.7 · Audit history and filtering](CHECKPOINT_4_7.md)

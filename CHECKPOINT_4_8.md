@@ -84,4 +84,4 @@ HTTP 409 means the earlier decision cannot be applied to the current state. A fa
 - [Chrome integration check](api/checks/picture_browser.cjs) exercises both React apps with disposable PostgreSQL and signed test identities. It verifies the 375-pixel layout, Enter and Escape, focus restoration in both dialogs, simulated second-factor recovery and revocation while a real audit detail is open.
 - 221 backend, 29 staff and 21 member tests passed. Both production builds passed. Both local apps and API health responded successfully. Anonymous identity checks returned 401.
 
-No migration was needed. The database remains at c047ade19b2f. A real Clerk challenge with the configured tenant and hosted-origin testing remain unverified. Checkpoint 4.9 is the full release rehearsal.
+No migration was needed. The database remains at c047ade19b2f. [Checkpoint 4.9](CHECKPOINT_4_9.md) verified the real Clerk challenge locally. Hosted origins remain a deployment check.
