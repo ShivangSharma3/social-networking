@@ -16,3 +16,6 @@ __pycache__/
 *.key
 
 .venv-storage-test/
+
+# Local study notes
+/learning/

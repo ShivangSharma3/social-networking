@@ -27,7 +27,14 @@ def main():
         action="store_true",
         help="Commit the reviewed plan. Default is preview",
     )
+    parser.add_argument(
+        "--activate",
+        action="store_true",
+        help="With --apply, recheck a staged plan and retire legacy grants",
+    )
     args = parser.parse_args()
+    if args.activate and not args.apply:
+        parser.error("Activation requires --apply")
     try:
         with Session.begin() as db:
             result = prepare(
@@ -38,6 +45,7 @@ def main():
                 reason=args.reason,
                 fresh=args.fresh,
                 apply=args.apply,
+                activate=args.activate,
             )
     except ReviewRequired as exc:
         parser.error(str(exc))

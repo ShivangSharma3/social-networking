@@ -1,10 +1,6 @@
-import argparse
-
-from app.services.admin_service import change_admin
+"""The legacy grant writer is intentionally retired."""
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["grant", "revoke"])
-    parser.add_argument("clerk_subject")
-    args = parser.parse_args()
-    change_admin(args.clerk_subject, args.action == "grant")
+    raise SystemExit(
+        "Legacy grant changes are disabled. Use app.role_cli for reviewed first-owner setup."
+    )

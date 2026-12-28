@@ -12,16 +12,18 @@ async function main() {
       contents: `
       import {createRoot} from "react-dom/client";
       import Account from "./app/account";
+      import Staff from "../../network-admin/app/account";
       const root=createRoot(document.getElementById("root"));
       window.login=(name,token)=>{
         window.session={isLoaded:true,isSignedIn:!!name,userId:name,sessionId:"s_"+name,getToken:async()=>token};
-        root.render(<Account/>);
+        root.render(name==="moderator" ? <Staff/> : <Account/>);
       };
     `,
       resolveDir: path.resolve("../web"),
       loader: "tsx",
     },
     bundle: true,
+    alias: {react: path.resolve("../web/node_modules/react")},
     write: false,
     outdir: tmp,
     jsx: "automatic",
@@ -105,22 +107,17 @@ async function main() {
       await page.getByRole("heading", { name: "Alice", level: 1 }).waitFor();
       assert.equal(await saved(), first);
       assert.equal(await upload("bob"), second);
-      await login(null);
-      const headers = { Authorization: "Bearer " + tokens.moderator };
-      const member = await page.request.get(base + "/v1/me", {
-        headers: { Authorization: "Bearer " + tokens.alice },
-      });
-      assert.equal(member.status(), 200);
-      const url = base + "/v1/admin/users/" + (await member.json()).id + "/picture";
-      const status = await page.request.get(url + "/status", { headers });
-      assert.equal(status.status(), 200);
-      const { has_picture, version } = await status.json();
-      assert.equal(has_picture, true);
-      const removal = await page.request.post(url + "/removal", {
-        headers,
-        data: { version, reason: "Test request 38" },
-      });
-      assert.equal(removal.status(), 200);
+      await login("moderator");
+      await button("View alice").click();
+      await button("Check picture status").click();
+      await page
+        .getByRole("textbox", { name: "Moderation reason" })
+        .fill("Test request 38");
+      await button("Remove picture").click();
+      await button("Confirm removal").click();
+      await page
+        .getByText("Picture removed and logged.", { exact: true })
+        .waitFor();
       await login("alice");
       await button("Add picture").waitFor();
       await login("bob");

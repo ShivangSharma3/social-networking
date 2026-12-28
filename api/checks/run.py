@@ -119,6 +119,28 @@ def api(env):
                 proc.wait(timeout=10)
 
 
+def fixture_owner(env, subject):
+    """Bootstrap a disposable HTTP rehearsal through the same operator command."""
+    with psycopg.connect(env["DATABASE_URL"].replace("+psycopg", "")) as db:
+        assert db.info.dbname.startswith("cp27_")
+        uid = db.execute(
+            "SELECT id FROM accounts WHERE subject=%s", (subject,)
+        ).fetchone()[0]
+    args = [
+        sys.executable,
+        "-m",
+        "app.role_cli",
+        "--fresh",
+        "--owner",
+        str(uid),
+        "--reason",
+        "Isolated HTTP rehearsal",
+        "--apply",
+    ]
+    subprocess.run(args, env=env, check=True)
+    subprocess.run([*args, "--activate"], env=env, check=True)
+
+
 def main():
     if not __debug__:
         raise RuntimeError("Enable assertions")
@@ -143,24 +165,28 @@ def main():
 
         run("alembic", "upgrade", "head")
         run("alembic", "check")
-        subprocess.run(
-            [
-                "node_modules/.bin/tsc",
-                "--ignoreConfig",
-                "--types",
-                "node",
-                "--target",
-                "ES2022",
-                "--module",
-                "commonjs",
-                "--skipLibCheck",
-                "--outDir",
-                clients,
-                "app/profile/api.ts",
-            ],
-            cwd="../web",
-            check=True,
-        )
+        for folder, source in (
+            ("profile", "app/profile/api.ts"),
+            ("admin", "../../network-admin/app/admin/client.ts"),
+        ):
+            subprocess.run(
+                [
+                    "node_modules/.bin/tsc",
+                    "--ignoreConfig",
+                    "--types",
+                    "node",
+                    "--target",
+                    "ES2022",
+                    "--module",
+                    "commonjs",
+                    "--skipLibCheck",
+                    "--outDir",
+                    str(Path(clients) / folder),
+                    str(source),
+                ],
+                cwd="../web",
+                check=True,
+            )
 
         def token(subject="user_a", age=1, expired=False):
             now = int(time.time())
@@ -190,10 +216,17 @@ def main():
 
         with api(env) as base:
             check(base, "create")
-        run("app.operator_cli", "grant", "user_a")
+        fixture_owner(env, "user_a")
         with api(env) as base:
             check(base, "restart")
-            run("app.operator_cli", "revoke", "user_a")
+            # Move ownership to B in the disposable database, then replay A's JWT.
+            with psycopg.connect(url.replace("+psycopg", "")) as db:
+                db.execute(
+                    "INSERT INTO account_roles SELECT id,'owner' FROM accounts WHERE subject='user_b'"
+                )
+                db.execute(
+                    "DELETE FROM account_roles WHERE account_id=(SELECT id FROM accounts WHERE subject='user_a')"
+                )
             check(base, "revoked")
         with psycopg.connect(url.replace("+psycopg", "")) as db:
             events = dict(
@@ -209,9 +242,13 @@ def main():
                 "directory.detail.allowed": 1,
             }, events
             print("Verified audit events", events)
-            benchmark(db)
-            db.rollback()
-        run("pytest", "-q")
+        with database() as clean:
+            env.update(DATABASE_URL=clean, TEST_DATABASE_URL=clean)
+            run("alembic", "upgrade", "head")
+            with psycopg.connect(clean.replace("+psycopg", "")) as db:
+                benchmark(db)
+                db.rollback()
+            run("pytest", "-q")
 
 
 if __name__ == "__main__":

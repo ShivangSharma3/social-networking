@@ -23,4 +23,4 @@ def provision(db: Session, subject: str):
         .values(id=uuid.uuid4(), subject=subject)
         .on_conflict_do_nothing(index_elements=["subject"])
     )
-    return find_by_subject(db, subject)
+    return find_by_subject(db, subject, lock=True)

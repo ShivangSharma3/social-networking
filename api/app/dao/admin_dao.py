@@ -1,18 +1,12 @@
-"""Admin grants and append-only audit writes."""
+"""Append-only audit writes."""
 
 import uuid
 
 import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import audit, grants
+from app.models import audit
 from app.policies.admin import Role
-
-
-def is_admin(db: Session, uid: uuid.UUID) -> bool:
-    query = sa.select(grants.c.account_id).where(grants.c.account_id == uid)
-    return db.scalar(query) is not None
 
 
 def record(
@@ -34,14 +28,6 @@ def record(
     )
 
 
-def set_admin(db: Session, uid: uuid.UUID, grant: bool) -> None:
-    db.execute(
-        insert(grants).values(account_id=uid).on_conflict_do_nothing()
-        if grant
-        else grants.delete().where(grants.c.account_id == uid)
-    )
-
-
 def record_bootstrap(
     db: Session, request_id: uuid.UUID, target_id: uuid.UUID, role: Role, reason: str
 ) -> None:
@@ -56,6 +42,23 @@ def record_bootstrap(
             request_id=request_id,
             target_id=target_id,
             affected_role=role.value,
+            reason=reason,
+        )
+    )
+
+
+def record_activation(
+    db: Session, request_id: uuid.UUID, owner: uuid.UUID, reason: str
+):
+    db.execute(
+        audit.insert().values(
+            id=uuid.uuid4(),
+            subject=sa.func.concat("operator:", sa.text("session_user")),
+            event="rbac.activate.allowed",
+            action="rbac.activate",
+            outcome="allowed",
+            request_id=request_id,
+            target_id=owner,
             reason=reason,
         )
     )

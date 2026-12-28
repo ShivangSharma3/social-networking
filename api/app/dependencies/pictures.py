@@ -1,6 +1,7 @@
 """Per-process development quota and shared storage client."""
 
 from collections import OrderedDict
+from collections.abc import Callable
 from functools import lru_cache
 from math import ceil
 from threading import Lock
@@ -34,3 +35,8 @@ def picture_store() -> PictureStore:
         return build_store()
     except (ValueError, OSError, BotoCoreError):
         raise ProcessingUnavailable() from None
+
+
+def store_factory() -> Callable[[], PictureStore]:
+    """Resolve credentials and storage only after the account check succeeds."""
+    return picture_store

@@ -6,8 +6,8 @@ Work in order. Each checkpoint includes the member experience, admin work and a 
 
 ## Proposed structure
 
-- `apps/web` — Next.js with TypeScript on Vercel. Use Clerk components and separate member and admin routes in one frontend.
-- `apps/api` — FastAPI on Render. Start with one deployable API split into identity, profiles, administration and audit modules.
+- `network/web` and `network-admin` are separate Next.js applications in independent Git repositories.
+- `network/api` — FastAPI on Render. Start with one deployable API split into identity, profiles, administration and audit modules.
 - `apps/api/migrations/versions` — reviewed Alembic revisions for PostgreSQL. Keep migrations in version control.
 - `tests/e2e` and `docs/decisions` — browser journeys and short records of design choices.
 
@@ -15,16 +15,16 @@ Browser → Clerk for login. Browser → Render API with a Clerk session JWT as 
 
 ## 1 · Prove identity and isolation locally
 
-**Design only three screens.** At / show a short welcome and Clerk sign-in or registration. At /me show a private account card, an internal account ID during development and sign-out. At /admin show the authenticated administrator and a restricted access indicator. Include loading, expired-session, denied and retry states. Clear private content immediately when the active account changes.
+The member site serves / and /me. The separate staff portal serves / on port 3001.
 
 - [x] Set up web, API, local PostgreSQL, environment examples, linting and automated tests. Provide GET /healthz without internal details.
 - [x] Create the first migration. Accounts have a UUID primary key, unique required Clerk subject, status and creation time. Admin grants reference account IDs. Provision the first grant through an operator-only command using the service and DAO. No public grant endpoint.
 - [x] Verify Clerk session tokens server-side with PyJWT and trusted Clerk signing keys. Check expected issuer, signature, expiry, not-before, authorized parties and audience when configured. Reject pending sessions and missing identity. Allow only exact configured frontend origins. Keep secrets server-side.
 - [x] PUT /v1/me provisions an account idempotently from the verified subject. Handle concurrent first logins with the unique constraint and conflict handling. Never reset status or grants on login. GET /v1/me returns only the caller's account. Use private no-store responses and clear client caches on sign-out.
-- [x] GET /v1/admin/me checks an active grant and MFA on the server. Deny by default. Record admin access decisions without tokens. Hide navigation for members.
+- [x] GET /v1/admin/me checks role permissions and MFA on the server. Deny by default. Record admin access decisions without tokens. Hide navigation for members.
 - [x] **Pass** — Two concurrent Clerk sessions get distinct IDs (admin in browser, synthetic member via API). Reloading or signing back in preserves each ID. A simulated session switch clears the prior account before the next response. Concurrent provisioning creates one row. Missing, expired, tampered and wrong-issuer tokens return 401. A member calling the admin API directly gets 403. A granted admin with MFA succeeds. Revocation takes effect on the next request.
 
-**Lesson** — Clerk authenticates the person. The API resolves ownership from the verified subject and checks both the database grant and recent MFA on each admin request. A client-supplied ID cannot select another account.
+**Lesson** — Clerk authenticates the person. The API resolves ownership from the verified subject and checks both the current role assignment and recent MFA on each admin request. A client-supplied ID cannot select another account.
 
 ## 2 · Save private profiles
 
@@ -51,7 +51,7 @@ Browser → Clerk for login. Browser → Render API with a Clerk session JWT as 
 - [x] **3.7 · [Audited admin picture removal](CHECKPOINT_3_7.md).** Verified fresh MFA, reason validation, stale versions, concurrent removals and audit rollback.
 - [x] **3.8 · [Local end-to-end verification](CHECKPOINT_3_8.md).** Checked account isolation, storage faults, crash recovery, emulated private S3 and read latency. Defer CDN caching. Hosted checks remain.
 
-- [ ] **Pass** — Reject malformed and oversized files. B cannot read, replace or delete A's picture. Failed replacement preserves the existing picture.
+- [x] **Pass** — Reject malformed and oversized files. B cannot read, replace or delete A's picture. Failed replacement preserves the existing picture.
 
 ## 4 · Complete admin controls
 
@@ -59,7 +59,9 @@ Browser → Clerk for login. Browser → Render API with a Clerk session JWT as 
 
 - [x] 4.1 · [Authorization policy and API contracts](CHECKPOINT_4_1.md). Verified the role matrix, route inventory and OpenAPI draft.
 - [x] 4.2 · [Roles, access versions and protected audit storage](CHECKPOINT_4_2.md). Verified migration, first-owner staging, concurrent retries and restricted runtime access.
-- [ ] 4.3 · Enforce active status, fresh MFA and permissions consistently.
+- [x] 4.3 · [Central authorization and cutover tests](CHECKPOINT_4_3.md). Verified MFA, role revocation, target scope and competing account writes in isolation.
+- [x] 4.3 local deployment · Promoted the existing administrator to Owner, activated RBAC, retired legacy grants and restarted the restricted API.
+- [x] 4.3 live verification · Verified Owner directory and totals with matching allowed events on the separate staff portal.
 - [ ] 4.4 · Add request IDs and transactional audit outcomes.
 - [ ] 4.5 · Implement account suspension and restoration.
 - [ ] 4.6 · Manage staff assignments and protect the last active owner.

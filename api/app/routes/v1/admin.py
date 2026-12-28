@@ -4,16 +4,16 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 
 from app.dependencies.auth import StaffIdentity
-from app.schemas.account import AccountView
-from app.schemas.directory import DirectoryPage, DirectoryStats, DirectoryUser, Filters
+from app.schemas.admin_controls import AccountDetail, AdminMe, OwnerAccountDetail
+from app.schemas.directory import DirectoryPage, DirectoryStats, Filters
 from app.services import admin_service, directory_service
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
 @router.get("/me")
-def admin(user: StaffIdentity) -> AccountView:
-    return admin_service.verify_admin(user["sub"], user.get("fva"))
+def admin(user: StaffIdentity) -> AdminMe:
+    return admin_service.verify_admin(user)
 
 
 @router.get("/users")
@@ -29,5 +29,5 @@ def stats(user: StaffIdentity) -> DirectoryStats:
 
 
 @router.get("/users/{account_id}")
-def detail(account_id: UUID, user: StaffIdentity) -> DirectoryUser:
+def detail(account_id: UUID, user: StaffIdentity) -> OwnerAccountDetail | AccountDetail:
     return directory_service.get_user(user, account_id)

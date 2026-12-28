@@ -18,7 +18,7 @@ import jwt
 import sqlalchemy as sa
 from PIL import Image, ImageDraw
 
-from .run import api, database, issuer
+from .run import api, database, fixture_owner, issuer
 
 PROFILE = "/v1/me/profile"
 PHOTO = PROFILE + "/picture"
@@ -155,15 +155,7 @@ def run(client, env, engine, root, tokens):
         client.post(
             PROFILE, headers=h, json={"username": name, "display_name": name.title()}
         ).raise_for_status()
-    subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "from app.services.admin_service import change_admin;change_admin('moderator', True)",
-        ],
-        env=env,
-        check=True,
-    )
+    fixture_owner(env, "moderator")
     first, second = sample(False), sample(True)
     assert upload(client, a, 1, first).status_code == 200
     alice = read(client, a)

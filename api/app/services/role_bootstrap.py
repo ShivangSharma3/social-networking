@@ -1,4 +1,4 @@
-"""Offline only. Stage a reviewed assignment set without changing legacy authorization."""
+"""Offline only. Stage then activate a reviewed assignment set."""
 
 from uuid import UUID, uuid4
 
@@ -23,6 +23,7 @@ def prepare(
     fresh=False,
     reason: str,
     apply=False,
+    activate=False,
 ):
     """The caller owns one transaction. Default to a locked dry run."""
     reason = TypeAdapter(Reason).validate_python(reason)
@@ -31,6 +32,10 @@ def prepare(
     desired.update((uid, Role.AUDITOR) for uid in auditors)
     ids = {uid for uid, _ in desired}
     guard = access_dao.lock_guard(db)
+    if guard.activation_id is not None:
+        raise ReviewRequired("RBAC already active. Bootstrap is closed")
+    if activate and (not apply or guard.bootstrap_request_id is None):
+        raise ReviewRequired("Stage and review assignments before activation")
     legacy = access_dao.legacy_ids(db)
     if fresh:
         if legacy or ids != {owner} or len(desired) != 1:
@@ -54,6 +59,11 @@ def prepare(
             raise ReviewRequired(
                 "Staged assignments or legacy grants changed. Stop before cutover"
             )
+        if activate:
+            activation_id = uuid4()
+            access_dao.activate(db, activation_id)
+            admin_dao.record_activation(db, activation_id, owner, reason)
+            return f"RBAC activated. Request {activation_id}"
         return "Already staged. No changes"
     if current:
         raise ReviewRequired("Unexpected existing roles. Reconcile before provisioning")

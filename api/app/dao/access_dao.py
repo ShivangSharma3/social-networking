@@ -24,8 +24,11 @@ def lock_accounts(db: Session, ids: set[UUID]):
 
 
 def legacy_ids(db: Session) -> set[UUID]:
-    # Include insertions and deletions by old operators in the serialization boundary.
-    db.execute(sa.text("LOCK TABLE admin_grants IN SHARE MODE"))
+    # Stabilize both sides, including inserts for IDs outside the proposed plan.
+    # Only offline provisioning takes table locks. Normal API requests never need them.
+    db.execute(
+        sa.text("LOCK TABLE admin_grants, account_roles IN SHARE ROW EXCLUSIVE MODE")
+    )
     return set(db.scalars(sa.select(grants.c.account_id)))
 
 
@@ -84,3 +87,33 @@ def mark_initialized(db: Session, request_id: UUID, count: int):
         .values(bootstrap_request_id=request_id, legacy_count=count)
         .returning(guard.c.id)
     ).scalar_one()
+
+
+def active(db: Session) -> bool:
+    return (
+        db.scalar(sa.select(guard.c.activation_id).where(guard.c.id == 1)) is not None
+    )
+
+
+def activate(db: Session, request_id: UUID):
+    db.execute(
+        guard.update()
+        .where(
+            guard.c.id == 1,
+            guard.c.activation_id.is_(None),
+            guard.c.bootstrap_request_id.is_not(None),
+        )
+        .values(activation_id=request_id)
+        .returning(guard.c.id)
+    ).scalar_one()
+
+
+def read_accounts(db: Session, ids: set[UUID]):
+    # Same order as exclusive writers. Read roles in a later statement after waiting.
+    stmt = (
+        sa.select(accounts)
+        .where(accounts.c.id.in_(ids))
+        .order_by(accounts.c.id)
+        .with_for_update(read=True)
+    )
+    return {row.id: row for row in db.execute(stmt)}

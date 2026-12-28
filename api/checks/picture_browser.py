@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 
 from .picture_e2e import sample, sessions, worker
-from .run import api, database, issuer
+from .run import api, database, fixture_owner, issuer
 
 
 class Fixture(BaseHTTPRequestHandler):
@@ -59,15 +59,7 @@ def main():
                     headers=headers,
                     json={"username": name, "display_name": name.title()},
                 ).raise_for_status()
-            subprocess.run(
-                [
-                    sys.executable,
-                    "-c",
-                    "from app.services.admin_service import change_admin;change_admin('moderator', True)",
-                ],
-                env=env,
-                check=True,
-            )
+            fixture_owner(env, "moderator")
             subprocess.run(
                 ["node", "checks/picture_browser.cjs"],
                 input=json.dumps(

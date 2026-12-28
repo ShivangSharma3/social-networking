@@ -1,5 +1,6 @@
 """The caller supplies a verified subject. Never hold SQL locks across storage I/O."""
 
+from collections.abc import Callable
 from typing import BinaryIO
 
 from sqlalchemy.exc import IntegrityError
@@ -22,7 +23,7 @@ from app.storage.base import PictureMissing, PictureStore
 
 
 def _profile(db, subject, version=None):
-    account = require_active_account(db, subject, lock=True)
+    account = require_active_account(db, subject)
     row = profile_dao.find_by_account(db, account.id)
     if row is None:
         raise ProfileMissing()
@@ -70,13 +71,13 @@ def upload(
         raise
 
 
-def read(subject: str, store: PictureStore) -> bytes:
+def read(subject: str, get_store: Callable[[], PictureStore]) -> bytes:
     with Session.begin() as db:
         key = _profile(db, subject).avatar_key
         if key is None:
             raise PictureNotFound()
     try:
-        data = store.get(key)
+        data = get_store().get(key)
     except PictureMissing:
         # A missing blob behind a live reference is a storage inconsistency.
         raise ProcessingUnavailable() from None

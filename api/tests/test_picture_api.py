@@ -14,11 +14,10 @@ from app.db.database import Session
 from app.dependencies import pictures
 from app.main import app
 from app.models import accounts, audit, media_jobs
-from app.services import admin_service
 from app.storage.base import StorageError
 from app.storage.local import LocalPictureStore
 from app.workers.media_cleanup import run_one
-from tests.api_helpers import client, headers
+from tests.api_helpers import client, headers, staff
 
 PATH = "/v1/me/profile/picture"
 PROFILE = "/v1/me/profile"
@@ -31,11 +30,11 @@ def store(tmp_path):
             "Use a dedicated clean test DB for worker tests"
         )
     local = LocalPictureStore(tmp_path / "private")
-    app.dependency_overrides[pictures.picture_store] = lambda: local
+    app.dependency_overrides[pictures.store_factory] = lambda: lambda: local
     try:
         yield local
     finally:
-        app.dependency_overrides.pop(pictures.picture_store)
+        app.dependency_overrides.pop(pictures.store_factory)
 
 
 def member():
@@ -284,9 +283,9 @@ def test_late_put_after_reservation_reclaimed(store, monkeypatch):
 def moderator():
     subject = uuid4().hex
     client.put("/v1/me", headers=headers(subject)).raise_for_status()
-    admin_service.change_admin(subject, True)
+    staff(subject, True)
     yield subject
-    admin_service.change_admin(subject, False)
+    staff(subject, False)
 
 
 def moderation_events(uid):
@@ -402,7 +401,7 @@ def test_moderation_checks_access_on_every_request(moderator):
     check(headers(moderator, fva=[0, 15], iat=int(time.time()) - 65), 403)
     token = headers(moderator)
     assert client.get(url + "status", headers=token).status_code == 200
-    admin_service.change_admin(moderator, False)
+    staff(moderator, False)
     check(token, 403)
     events = moderation_events(uid)
     assert events.count(("picture.remove.denied", moderator, None)) == 8
