@@ -8,6 +8,8 @@ The Next.js frontend lives in `web/`. The FastAPI backend, PostgreSQL models and
 
 [Design proposal and nine implementation checkpoints](CHECKPOINT_4.md)
 
+[4.1 · Authorization policy, role matrix and API contracts](CHECKPOINT_4_1.md)
+
 ## Checkpoint 3 · Profile pictures
 
 [3.8 · End-to-end verification, recovery and CDN decision](CHECKPOINT_3_8.md)
