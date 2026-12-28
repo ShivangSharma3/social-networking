@@ -1,0 +1,86 @@
+"""Transaction-scoped role data. The service holds the guard before changing access."""
+
+from uuid import UUID
+
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+from app.models import accounts, grants, guard, roles
+from app.policies.admin import Role
+
+
+def lock_guard(db: Session):
+    return db.execute(sa.select(guard).where(guard.c.id == 1).with_for_update()).one()
+
+
+def lock_accounts(db: Session, ids: set[UUID]):
+    stmt = (
+        sa.select(accounts)
+        .where(accounts.c.id.in_(ids))
+        .order_by(accounts.c.id)
+        .with_for_update()
+    )
+    return {row.id: row for row in db.execute(stmt)}
+
+
+def legacy_ids(db: Session) -> set[UUID]:
+    # Include insertions and deletions by old operators in the serialization boundary.
+    db.execute(sa.text("LOCK TABLE admin_grants IN SHARE MODE"))
+    return set(db.scalars(sa.select(grants.c.account_id)))
+
+
+def assignments(db: Session) -> set[tuple[UUID, Role]]:
+    return {
+        (uid, Role(role))
+        for uid, role in db.execute(sa.select(roles.c.account_id, roles.c.role))
+    }
+
+
+def roles_for(db: Session, uid: UUID) -> frozenset[Role]:
+    return frozenset(
+        Role(r)
+        for r in db.scalars(sa.select(roles.c.role).where(roles.c.account_id == uid))
+    )
+
+
+def active_owners(db: Session) -> int:
+    return db.scalar(
+        sa.select(sa.func.count())
+        .select_from(roles.join(accounts))
+        .where(roles.c.role == Role.OWNER.value, accounts.c.status == "active")
+    )
+
+
+def grant(db: Session, uid: UUID, role: Role) -> None:
+    db.execute(roles.insert().values(account_id=uid, role=role.value))
+
+
+def revoke(db: Session, uid: UUID, role: Role) -> None:
+    db.execute(
+        roles.delete()
+        .where(roles.c.account_id == uid, roles.c.role == role.value)
+        .returning(roles.c.role)
+    ).scalar_one()
+
+
+def advance(
+    db: Session, uid: UUID, version: int, *, status: str | None = None
+) -> int | None:
+    """A missing return means conflict. Caller must roll back related writes."""
+    stmt = (
+        accounts.update()
+        .where(accounts.c.id == uid, accounts.c.access_version == version)
+        .values(access_version=accounts.c.access_version + 1)
+    )
+    if status is not None:
+        stmt = stmt.values(status=status)
+    return db.scalar(stmt.returning(accounts.c.access_version))
+
+
+def mark_initialized(db: Session, request_id: UUID, count: int):
+    db.execute(
+        guard.update()
+        .where(guard.c.id == 1, guard.c.bootstrap_request_id.is_(None))
+        .values(bootstrap_request_id=request_id, legacy_count=count)
+        .returning(guard.c.id)
+    ).scalar_one()
