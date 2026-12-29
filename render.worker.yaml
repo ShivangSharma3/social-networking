@@ -1,0 +1,28 @@
+# Optional independent worker. Provision only after reviewing the target environment.
+services:
+  - type: worker
+    name: network-picture-cleanup
+    runtime: python
+    rootDir: api
+    autoDeployTrigger: "off"
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: python -m app.workers.media_cleanup
+    envVars:
+      - key: APP_ENV
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: PICTURE_STORAGE
+        value: r2
+      - key: PICTURE_ENDPOINT
+        sync: false
+      - key: PICTURE_BUCKET
+        sync: false
+      - key: PICTURE_CLEANUP_ACCESS_KEY_ID
+        sync: false
+      - key: PICTURE_CLEANUP_SECRET_ACCESS_KEY
+        sync: false
+      - key: PYTHON_VERSION
+        value: "3.13"
+      - key: PGSSLROOTCERT
+        value: system

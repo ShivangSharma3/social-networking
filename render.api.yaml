@@ -1,0 +1,43 @@
+# Separate from render.worker.yaml. Supply verified ingress addresses in Render.
+services:
+  - type: web
+    name: network-api
+    runtime: python
+    rootDir: api
+    autoDeployTrigger: "off"
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: >-
+      python -m uvicorn app.main:app --host 0.0.0.0 --port "$PORT"
+      --proxy-headers --forwarded-allow-ips "$FORWARDED_ALLOW_IPS" --no-access-log
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13"
+      - key: PGSSLROOTCERT
+        value: system
+      - key: PICTURE_STORAGE
+        value: r2
+      - key: APP_ENV
+        sync: false
+      - key: FORWARDED_ALLOW_IPS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: CLERK_ISSUER
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: ADMIN_ORIGIN
+        sync: false
+      - key: AUDIT_CURSOR_KEY
+        sync: false
+      - key: PICTURE_ENDPOINT
+        sync: false
+      - key: PICTURE_BUCKET
+        sync: false
+      - key: PICTURE_ACCESS_KEY_ID
+        sync: false
+      - key: PICTURE_SECRET_ACCESS_KEY
+        sync: false
