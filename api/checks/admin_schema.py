@@ -163,6 +163,7 @@ def rehearsal(url, login):
             DATABASE_URL=str(runtime),
             CLERK_ISSUER=iss,
             WEB_ORIGIN=origin,
+            APP_ENV="test",
             ADMIN_ORIGIN=origin,
             CLERK_AUDIENCE="",
             PICTURE_STORAGE="local",

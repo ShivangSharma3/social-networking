@@ -9,6 +9,7 @@ import pytest
 import sqlalchemy as sa
 from PIL import Image
 
+from app.core import limits
 from app.dao import admin_dao, media_dao
 from app.db.database import Session
 from app.dependencies import pictures
@@ -76,7 +77,9 @@ def expire_jobs(uid):
         )
 
 
-def test_owner_lifecycle_and_replays(store):
+def test_owner_lifecycle_and_replays(store, monkeypatch):
+    # Six immediate mutations exercise replay semantics independent of throttling.
+    monkeypatch.setitem(limits.RATES, "picture-write", 6)
     a, uid = member()
     b, _ = member()
     assert client.get(PATH).status_code == 401
@@ -111,6 +114,7 @@ def test_owner_lifecycle_and_replays(store):
 
 
 def test_validation_and_limits(store, monkeypatch):
+    monkeypatch.setitem(limits.RATES, "picture-write", 9)
     h, _ = member()
     assert client.put(PATH, headers=h, json={}).status_code == 415
     assert (
@@ -144,7 +148,6 @@ def test_validation_and_limits(store, monkeypatch):
         ).status_code
         == 413
     )
-    monkeypatch.setattr(pictures, "MAX_WRITES", 1)
     res = delete(h, 1)
     assert res.status_code == 429 and int(res.headers["retry-after"]) > 0
     assert not list(store.directory.iterdir())

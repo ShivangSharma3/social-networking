@@ -26,7 +26,7 @@ def test_inventory_matches_live_api():
     assert operations.keys() == LIVE.keys()
     assert not operations.keys() & PLANNED.keys()
     for key, op in operations.items():
-        if key == ("GET", "/healthz"):
+        if key in {("GET", "/healthz"), ("GET", "/readyz")}:
             assert LIVE[key] == Scope.PUBLIC
         else:
             assert LIVE[key] != Scope.PUBLIC and op["security"] == [{"HTTPBearer": []}]

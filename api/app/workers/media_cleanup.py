@@ -1,18 +1,22 @@
 """Run separately from Uvicorn with the same database and picture store."""
 
 import argparse
+import json
 import logging
 import signal
 from datetime import timedelta
 from random import uniform
 from threading import Event
+from time import monotonic
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core.config import HOSTED, environment
 from app.dao import media_dao
 from app.db.database import Session
 from app.storage import build_store
 from app.storage.base import PictureStore, StorageError
+from app.worker_privileges import verify_connection
 
 log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 5
@@ -38,6 +42,23 @@ def run_one(store: PictureStore) -> str:
         return "deleted" if media_dao.complete(db, key, token) else "lost-lease"
 
 
+def report_queue():
+    try:
+        with Session.begin() as db:
+            snapshot = media_dao.queue_health(db)
+    except SQLAlchemyError:
+        log.error('{"event":"cleanup_queue","state":"unavailable"}')
+        return
+    alert = snapshot["failed"] > 0 or snapshot["oldest_due_seconds"] >= 300
+    level = logging.ERROR if alert else logging.INFO
+    log.log(
+        level,
+        json.dumps(
+            dict(event="cleanup_queue", state="alert" if alert else "ok", **snapshot)
+        ),
+    )
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -45,11 +66,18 @@ def main():
     )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    store = build_store()
+    store = build_store(cleanup=True)
+    if environment() in HOSTED:
+        verify_connection()
+    log.info("Picture cleanup worker ready")
     stop = Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
+    next_report = 0
     while not stop.is_set():
+        if monotonic() >= next_report:
+            report_queue()
+            next_report = monotonic() + 60
         try:
             result = run_one(store)
         except SQLAlchemyError:

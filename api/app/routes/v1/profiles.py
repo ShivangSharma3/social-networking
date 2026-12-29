@@ -1,7 +1,6 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from app.dependencies.auth import CurrentUser
-from app.dependencies.username_limit import limit_username_checks
 from app.schemas.profile import (
     ProfileCreate,
     ProfileUpdate,
@@ -29,7 +28,6 @@ def create_profile(data: ProfileCreate, user: CurrentUser) -> ProfileView:
 
 @router.get(
     "/usernames/{username}/availability",
-    dependencies=[Depends(limit_username_checks)],
     responses={429: {"description": "Retry after the indicated number of seconds"}},
 )
 def username_availability(

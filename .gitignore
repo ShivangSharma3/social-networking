@@ -19,3 +19,7 @@ __pycache__/
 
 # Local study notes
 /learning/
+
+# Operator backups must remain outside source control.
+*.snbackup
+*.dump

@@ -4,6 +4,20 @@ A social networking project for learning system design. Members sign in with Cle
 
 The member frontend lives in `web/`. The staff portal lives in the separate sibling repository `network-admin`. Set ADMIN_ORIGIN=http://localhost:3001 on the API. Run npm ci and npm run dev in the staff repository to start it. Cross-repository checks.run and checks.picture_browser expect both sibling checkouts. The FastAPI backend, PostgreSQL models and Alembic migrations live in `api/`.
 
+## Checkpoint 5 · Harden and deploy
+
+[5.6 · Hosting, monitoring and outage recovery](CHECKPOINT_5_6.md)
+
+[5.5 · CI, delivery and rollback](CHECKPOINT_5_5.md)
+
+[5.4 · PostgreSQL backup, recovery and retention](CHECKPOINT_5_4.md)
+
+[5.3 · Private object storage and independent picture cleanup](CHECKPOINT_5_3.md)
+
+[5.2 · Shared rate limits and API security](CHECKPOINT_5_2.md)
+
+[5.1 · Environment isolation and configuration](CHECKPOINT_5_1.md)
+
 ## Checkpoint 4 · Complete admin controls
 
 [Design proposal and nine implementation checkpoints](CHECKPOINT_4.md)
@@ -87,9 +101,15 @@ The UI is a local preview until Clerk is configured. This is a development start
 
 ## Web
 
-Use Node 20.19 or newer compatible Node release. In web run npm ci and npm run dev. Visit http://localhost:3000. For login copy web/.env.example to web/.env.local and fill in the publishable and secret keys from the same Clerk development application. Restart Next after changes. Keep the secret key server-side. Enable a second factor for the administrator.
+Use Node 20.19 or newer compatible Node release. In web run npm ci and npm run dev. Visit http://localhost:3000. For login copy web/.env.example to web/.env.local and fill in the publishable key for the Clerk development application used by the API. Restart Next after changes. Enable a second factor for the administrator.
 
 ## API
+
+The API and its integration tests need a dedicated loopback Redis server. See [local startup, hosted settings and recovery](CHECKPOINT_5_2.md). Start Redis in a separate terminal before the API.
+
+~~~sh
+redis-server --bind 127.0.0.1 --port 6379 --save '' --appendonly no --maxmemory 64mb --maxmemory-policy noeviction
+~~~
 
 Use Python 3.13 and an empty PostgreSQL database owned by a development role. In api copy .env.example to .env and set the restricted runtime database URL and exact Clerk token issuer, including HTTPS. Set the audience only if configured in your tokens. Use localhost consistently for the browser origin. Quote shell values where needed. Never commit secrets. Keep the owner DATABASE_URL alone in ignored .env.operator. Use separate PostgreSQL logins and provision the runtime privileges using [checkpoint 4.3](CHECKPOINT_4_3.md).
 
@@ -111,7 +131,7 @@ set +a
   # For a new installation, supply the dedicated runtime login created by your DBA.
   # python -m app.runtime_privileges network_api_local
 )
-uvicorn app.main:app --no-access-log --reload --host 127.0.0.1 --port 8000
+uvicorn app.main:app --no-access-log --no-proxy-headers --reload --host 127.0.0.1 --port 8000
 ~~~
 
 Open http://localhost:8000/healthz. Visit /me to provision the first account on a new installation. Staff access is denied until the [reviewed activation procedure](CHECKPOINT_4_3.md) completes. Use an internal account UUID. The legacy grant command is retired. During upgrades drain all old processes before activation and configure the restricted login before restarting.

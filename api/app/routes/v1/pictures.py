@@ -28,14 +28,14 @@ from app.core.exceptions import (
     InvalidPicture,
     InvalidSession,
     PictureNotFound,
-    PictureRateLimited,
     PictureTooLarge,
     ProcessingUnavailable,
     ProfileMissing,
     UnsupportedPicture,
 )
+from app.core.limits import TrafficError
 from app.dependencies.auth import CurrentUser, StaffIdentity
-from app.dependencies.pictures import limit_write, store_factory
+from app.dependencies.pictures import store_factory
 from app.schemas.moderation import PictureStatus, Removal
 from app.schemas.profile import ProfileView
 from app.services import moderation, picture_service
@@ -60,7 +60,6 @@ ERRORS = {
     AccountMissing: (404, "PROFILE_NOT_FOUND", "Profile not found."),
     ProfileMissing: (404, "PROFILE_NOT_FOUND", "Profile not found."),
     PictureNotFound: (404, "PICTURE_NOT_FOUND", "No picture is available."),
-    PictureRateLimited: (429, "RATE_LIMITED", "Wait before trying again."),
 }
 
 
@@ -89,17 +88,13 @@ class PictureRoute(APIRoute):
                 if type(exc) not in ERRORS:
                     raise
                 status, code, message = ERRORS[type(exc)]
-                headers = (
-                    {"Retry-After": str(exc.retry_after)}
-                    if isinstance(exc, PictureRateLimited)
-                    else {}
-                )
                 return JSONResponse(
                     {"error": {"code": code, "message": message}},
                     status_code=status,
-                    headers=headers,
                 )
 
+            except TrafficError:
+                raise
             except Exception as exc:
                 logging.getLogger(__name__).error(
                     "Picture operation failed (%s)", type(exc).__name__
@@ -221,7 +216,6 @@ async def upload(
     request: Request, user: CurrentUser, get_store: StoreFactory
 ) -> ProfileView:
     subject = user["sub"]
-    limit_write(subject)
     if request.query_params:
         raise InvalidPicture()
     await run_in_threadpool(picture_service.check_owner, subject)
@@ -272,7 +266,6 @@ def picture(user: CurrentUser, get_store: StoreFactory) -> Response:
     },
 )
 def remove(request: Request, user: CurrentUser) -> ProfileView:
-    limit_write(user["sub"])
     params = request.query_params
     if len(params.multi_items()) != 1:
         raise InvalidPicture()
@@ -307,7 +300,6 @@ def unique_fields(pairs):
 async def moderate_picture(
     request: Request, account_id: UUID, user: StaffIdentity
 ) -> PictureStatus:
-    limit_write(user["sub"])
     if (
         request.headers.get("content-type", "").split(";")[0].strip().lower()
         != "application/json"
