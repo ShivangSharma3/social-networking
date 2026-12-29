@@ -5,8 +5,8 @@ from threading import Barrier
 import pytest
 import sqlalchemy as sa
 
+from app.core import limits
 from app.db.database import Session
-from app.dependencies import username_limit
 from app.models import accounts, profiles
 from tests.api_helpers import client, headers
 
@@ -125,7 +125,7 @@ def test_concurrent_claims(same_account):
 def test_limit_per_member(monkeypatch):
     a, _ = signup()
     b, _ = signup()
-    monkeypatch.setattr(username_limit, "MAX_CHECKS", 1)
+    monkeypatch.setitem(limits.RATES, "username", 1)
     assert check(a, "sample").status_code == 200
     limited = check(a, "sample")
     assert limited.status_code == 429 and int(limited.headers["retry-after"]) > 0
