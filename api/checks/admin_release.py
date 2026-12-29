@@ -71,6 +71,7 @@ def server(url, env, login):
 
 def verify_routes(client, db, ids, web, staff):
     """Run the full live admin inventory with no session, wrong origin and no role."""
+    assert client.get("/readyz").raise_for_status().json()["ready"]
     paths = client.get("/openapi.json").raise_for_status().json()["paths"]
     event = db.execute("SELECT id FROM admin_events LIMIT 1").fetchone()[0]
     checked = 0
@@ -160,6 +161,20 @@ def exercise(url, env, login, iss, key):
                 headers=staff[actor] if headers is None else headers,
                 json=body,
             )
+            if r.status_code == 429:
+                # Only a confirmed pre-handler refusal is safe to repeat in this fixture.
+                assert (
+                    business(db) == before
+                    and r.json()["error"]["code"] == "RATE_LIMITED"
+                )
+                delay = int(r.headers["retry-after"])
+                assert 1 <= delay <= 6
+                time.sleep(delay + 0.1)
+                r = client.post(
+                    USERS + ids[target] + "/" + op,
+                    headers=staff[actor] if headers is None else headers,
+                    json=body,
+                )
             assert r.status_code == status, (op, r.status_code, status)
             trace = r.headers["X-Request-ID"]
             events = db.execute(
@@ -315,6 +330,7 @@ def main():
                 env = dict(
                     os.environ,
                     DATABASE_URL=url,
+                    APP_ENV="test",
                     CLERK_ISSUER=iss,
                     CLERK_AUDIENCE="",
                     WEB_ORIGIN=WEB,

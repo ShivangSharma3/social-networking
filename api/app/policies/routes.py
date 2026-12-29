@@ -16,6 +16,7 @@ USER = "/v1/admin/users/{account_id}"
 LIVE = MappingProxyType(
     {
         ("GET", "/healthz"): Scope.PUBLIC,
+        ("GET", "/readyz"): Scope.PUBLIC,
         ("PUT", "/v1/me"): Scope.PROVISION,
         ("GET", "/v1/me"): Scope.MEMBER,
         ("GET", "/v1/usernames/{username}/availability"): Scope.MEMBER,
