@@ -1,5 +1,6 @@
 """Trace one signed request through HTTP, safe logs and the committed database row."""
 
+import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID, uuid4
@@ -63,7 +64,15 @@ def test_server_owns_id_and_cors_exposes_it(moderator, caplog):
         "allowed",
     )
     messages = [r.getMessage() for r in caplog.records if r.name == log.name]
-    assert messages == [f"request_id={key} route=/admin/users status=200"]
+    (message,) = messages
+    data = json.loads(message)
+    assert (data["request_id"], data["route"], data["status"]) == (
+        key,
+        "/admin/users",
+        200,
+    )
+    assert data["latency_ms"] >= 0 and not data["denied"]
+    assert term not in message and token["Authorization"] not in message
     assert term not in str(event) and token["Authorization"] not in str(event)
     assert request_id.get(None) is None
 
