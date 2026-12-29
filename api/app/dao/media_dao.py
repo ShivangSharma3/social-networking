@@ -40,7 +40,8 @@ def claim_due(
         .where(
             j.state != "failed",
             j.available_at <= sa.func.statement_timestamp(),
-            ~sa.exists().where(profiles.c.avatar_key == j.object_key),
+            # SELECT * would require access to private profile fields.
+            ~sa.select(1).where(profiles.c.avatar_key == j.object_key).exists(),
         )
         .order_by(j.available_at, j.object_key)
         .limit(1)
@@ -59,7 +60,7 @@ def claim_due(
                 attempts=j.attempts + 1,
                 available_at=sa.func.clock_timestamp() + lease,
             )
-            .returning(media_jobs)
+            .returning(j.object_key, j.lease_id, j.attempts)
         )
         .mappings()
         .one()
@@ -131,3 +132,18 @@ def abandon(db: Session, key: str, account_id: UUID) -> None:
             ),
         )
     )
+
+
+def queue_health(db: Session) -> dict:
+    """Use the DB clock and only columns already readable by the cleanup role."""
+    now = sa.func.statement_timestamp()
+    due = sa.and_(j.state != "failed", j.available_at <= now)
+    oldest = sa.func.min(j.available_at).filter(due)
+    ready, failed, age = db.execute(
+        sa.select(
+            sa.func.count().filter(due),
+            sa.func.count().filter(j.state == "failed"),
+            sa.extract("epoch", now - oldest),
+        )
+    ).one()
+    return dict(due=ready, failed=failed, oldest_due_seconds=int(age or 0))
