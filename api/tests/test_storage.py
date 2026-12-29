@@ -101,6 +101,7 @@ def test_configuration_fails_closed(local, monkeypatch):
     with pytest.raises(ValueError):
         build_store()
     monkeypatch.setenv("PICTURE_STORAGE", "r2")
+    monkeypatch.setenv("PICTURE_REGION", "auto")
     monkeypatch.setenv("PICTURE_ENDPOINT", "http://not-a-provider.invalid")
     with pytest.raises(ValueError):
         build_store()
@@ -117,12 +118,24 @@ def test_remote_error_mapping(monkeypatch, provider):
     for k, v in dict(
         STORAGE=provider,
         ENDPOINT=endpoint,
-        REGION="us-east-1",
+        REGION="auto" if provider == "r2" else "us-east-1",
         BUCKET="test-bucket",
         ACCESS_KEY_ID="test",
         SECRET_ACCESS_KEY="test",
     ).items():
         monkeypatch.setenv("PICTURE_" + k, v)
+    from app.core.config import TARGETS
+
+    monkeypatch.setenv("APP_ENV", "staging")
+    monkeypatch.delenv("PICTURE_ROOT", raising=False)
+    monkeypatch.setitem(
+        TARGETS,
+        "staging",
+        {
+            "bucket": "test-bucket",
+            "storage": f"{provider}:{endpoint or 'us-east-1'}/test-bucket",
+        },
+    )
     store = build_store()
     assert store.client.meta.endpoint_url == (endpoint or "https://s3.amazonaws.com")
     with Stubber(store.client) as stub:
