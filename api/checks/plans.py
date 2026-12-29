@@ -1,6 +1,7 @@
 """Measure the actual directory SELECT in the disposable database only."""
 
 import json
+import os
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -77,4 +78,6 @@ def benchmark(db):
     measure("offset", offset)
     measure("contains", statement(q="49999"))
     measure("broad", "SELECT id FROM accounts WHERE status='active'")
-    Path("../QUERY_PLANS.json").write_text(json.dumps(report, indent=2) + "\n")
+    Path(os.getenv("CI_PLAN_OUTPUT", "../QUERY_PLANS.json")).write_text(
+        json.dumps(report, indent=2) + "\n"
+    )
