@@ -254,6 +254,7 @@ def main():
             DATABASE_URL=url,
             CLERK_ISSUER=iss,
             WEB_ORIGIN=origin,
+            APP_ENV="test",
             ADMIN_ORIGIN=origin,
             CLERK_AUDIENCE="",
             PICTURE_STORAGE="local",

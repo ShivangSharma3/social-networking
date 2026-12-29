@@ -93,6 +93,7 @@ def api(env):
                 "app.main:app",
                 "--fd",
                 str(fd),
+                "--no-proxy-headers",
                 "--no-access-log",
                 "--log-level",
                 "warning",
@@ -156,6 +157,7 @@ def main():
             TEST_DATABASE_URL=url,
             CLERK_ISSUER=iss,
             WEB_ORIGIN=origin,
+            APP_ENV="test",
             ADMIN_ORIGIN=origin,
             CLERK_AUDIENCE="",
         )
