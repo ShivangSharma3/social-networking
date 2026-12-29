@@ -75,8 +75,3 @@ class PictureNotFound(AppError):
 
 class BadMultipart(AppError):
     pass
-
-
-class PictureRateLimited(AppError):
-    def __init__(self, retry_after: int):
-        self.retry_after = retry_after
